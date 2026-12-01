@@ -44,7 +44,7 @@ info:
     url: https://msbrasil.inf.br
   license:
     name: MIT
-    url: https://opensource.org/licenses/MIT
+    url: https://github.com/Maxwbh/cobranca-api/blob/main/LICENSE
 servers:
 - url: http://localhost:8000
   description: Local — `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`

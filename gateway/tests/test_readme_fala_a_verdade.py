@@ -34,45 +34,14 @@ def test_o_numero_de_requests_da_colecao_postman_e_o_da_colecao():
     # (o postman/README.md fala em "9 requests" do SMOKE — outro recorte, não a coleção)
 
 
-def test_a_tabela_de_bancos_fecha_no_total_do_catalogo():
-    """`+ N bancos` tem de ser o que falta para o total da engine — era "+ 8"
-    com dez linhas listadas, somando 18 num catálogo de 19."""
-    from app.core import pycob
-    total = len(pycob.bancos_suportados())
-    m = re.search(r"## Bancos Suportados\n\n(\|.*\n)+", README)
-    assert m, "a seção 'Bancos Suportados' mudou — reveja o guarda"
-    linhas = [l for l in m.group(0).splitlines() if l.startswith("|")]
-    # fora: cabeçalho, separador e a própria linha "+ N bancos"
-    nomeados = [l for l in linhas[2:] if not re.match(r"\|\s*\+ \d+ bancos", l)]
-    resto = re.search(r"\|\s*\+ (\d+) bancos", m.group(0))
-    assert resto, "a linha '+ N bancos' sumiu"
-    assert len(nomeados) + int(resto.group(1)) == total, (
-        f"{len(nomeados)} bancos nomeados + {resto.group(1)} = "
-        f"{len(nomeados) + int(resto.group(1))}, mas a engine tem {total}")
-
-
-def test_a_tabela_de_bancos_concorda_com_a_engine_em_remessa_e_pix(client):
-    """Cada banco nomeado: os layouts de remessa e o PIX na remessa são os que
-    `GET /api/bancos` responde — a coluna 'Retorno' a API não publica, e por
-    isso não é cobrada aqui."""
-    catalogo = {b["slug"]: b for b in client.get("/api/bancos").json()["bancos"]}
-    por_nome = {"Banco do Brasil": "banco_brasil", "Santander": "santander", "Caixa": "caixa",
-                "Bradesco": "bradesco", "Banco C6": "banco_c6", "Itaú": "itau", "Sicredi": "sicredi",
-                "Sicoob": "sicoob", "Banrisul": "banrisul", "Unicred": "unicred", "Inter": "inter"}
-    secao = re.search(r"## Bancos Suportados\n\n(\|.*\n)+", README).group(0)
-    conferidos = 0
-    for linha in secao.splitlines()[2:]:
-        celulas = [c.strip(" *") for c in linha.strip("|").split("|")]
-        if len(celulas) < 6 or celulas[0] not in por_nome:
-            continue
-        banco = catalogo[por_nome[celulas[0]]]
-        layouts = set(re.findall(r"\d{3}", celulas[3]))
-        assert layouts == {c.replace("cnab", "") for c in banco["cnab"]}, (
-            f"{celulas[0]}: README diz remessa {layouts}, engine {banco['cnab']}")
-        assert (celulas[5] == "✅") == bool(banco["pix_remessa"]), (
-            f"{celulas[0]}: README diz PIX {celulas[5]!r}, engine {banco['pix_remessa']}")
-        conferidos += 1
-    assert conferidos >= 10, f"só {conferidos} linhas conferidas — a tabela mudou de forma?"
+# A tabela "Bancos Suportados" tinha dois guardas aqui: um somava as linhas
+# nomeadas com o "+ N bancos" e o outro conferia remessa e PIX de 11 nomes,
+# deixando o retorno de fora "porque a API não o publica". Foi por essa lacuna
+# que o retorno do Sicoob e do Sicredi ficou errado. Em 01/12/2026 a tabela
+# passou a ter os 19 bancos, um por linha, e os dois guardas foram
+# substituídos por `test_tabelas_de_bancos.py`, que confere cada célula
+# (remessa, retorno pelos mapas da engine, PIX na remessa, online) e também
+# as tabelas de docs/api/pix.md e docs/fields/all-banks.md.
 
 
 def test_os_diferenciais_offline_sao_os_da_engine(client):

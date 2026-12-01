@@ -62,7 +62,7 @@ carteira '1' não suportada (use uma de: 10, 20)
 | Banco | Código | Status | PDF | Remessa | Observações |
 |-------|--------|--------|-----|---------|-------------|
 | **Banco do Brasil** | 001 | ✅ | ✅ | CNAB400 + CNAB240 | Convênio de **4, 6 ou 7** dígitos |
-| **Sicoob** | 756 | ✅ | ✅ | CNAB240 | `variacao` **não** vai na remessa |
+| **Sicoob** | 756 | ✅ | ✅ | CNAB400 + CNAB240 | `variacao` **não** vai na remessa |
 | **Bradesco** | 237 | ✅ | ✅ | CNAB400 | `digito_conta` esperado pelo layout |
 | **Itaú** | 341 | ✅ | ✅ | CNAB400 | Conta ≤ **5** dígitos; nosso número ≤ **8** |
 | **Caixa Econômica** | 104 | ✅ | ✅ | CNAB240 | Carteira **só `14` ou `24`**; convênio obrigatório |
