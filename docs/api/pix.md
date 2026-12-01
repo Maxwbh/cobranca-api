@@ -95,19 +95,22 @@ combinações abaixo**:
 | Banco C6 | 336 | cnab400 | **cnab400** |
 | Sicoob | 756 | cnab240, cnab400 | **cnab240** |
 | Ailos | 085 | cnab240 | — |
-| Banestes / HSBC / Safra | 021 / 399 / 422 | *(sem remessa)* | — |
+| Banestes / HSBC | 021 / 399 | *(sem remessa)* | — |
 | BRB | 070 | cnab400 | — |
 | Banco do Nordeste | 004 | cnab400 | — |
 | Banrisul | 041 | cnab400 | — |
 | Citibank | 745 | cnab400 | — |
 | CrediSIS | 097 | cnab400 | — |
+| Inter | 077 | cnab400 | — |
+| Safra | 422 | cnab400 | — |
 | Sicredi | 748 | cnab240 | — |
 | Unicred | 136 | cnab240, cnab400 | — |
 
-> A versão anterior listava só oito bancos, o que fazia os outros dez parecerem
-> "sem PIX no boleto" — quando o que eles não têm é **remessa com PIX**. Três
-> deles (Banestes, HSBC e Safra) não têm remessa nenhuma na engine, o que também
-> não estava dito.
+> Os 19 bancos da engine, conferidos contra ela por
+> `gateway/tests/test_tabelas_de_bancos.py`. Dez geram remessa sem PIX — o que
+> eles não têm é **remessa com PIX**, não PIX no boleto. Dois (Banestes e HSBC)
+> não têm remessa nenhuma na engine. O Safra já apareceu aqui como "sem
+> remessa", e o Inter faltava na tabela: a engine gera CNAB 400 para os dois.
 
 Pedindo uma combinação que não existe, o erro **lista todas as válidas**:
 

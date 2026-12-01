@@ -34,5 +34,26 @@ A CDN continua como plano B, com **versão pinada**, para quem roda do checkout
 sem `docs/` (é de lá que estes arquivos vêm, e o `.dockerignore` corta o
 diretório por padrão).
 
-Licenças: Apache-2.0 (swagger-api/swagger-ui) e MIT (Redocly/redoc).
-Atualizar = baixar a versão nova e trocar o arquivo.
+## Licenças
+
+Estes arquivos **não** são cobertos pela MIT do repositório: cada um mantém a
+licença do seu autor. Os textos vão junto, nesta pasta, porque o site e a
+imagem Docker (o Dockerfile copia a pasta inteira) redistribuem os bundles, e
+as duas licenças exigem isso.
+
+| Arquivo | De onde | O que é |
+|---|---|---|
+| `swagger-ui-dist.LICENSE` | `swagger-ui-dist@5.17.14` | Apache-2.0 do Swagger UI |
+| `swagger-ui-dist.NOTICE` | `swagger-ui-dist@5.17.14` | NOTICE do Swagger UI (SmartBear) |
+| `redoc.LICENSE` | `redoc@2.1.5` | MIT do Redoc (Rebilly) |
+| `redoc.standalone.js.LICENSE.txt` | `redoc@2.1.5` | licenças das dependências embutidas no bundle, o arquivo que o próprio `redoc.standalone.js` cita no cabeçalho |
+
+O `swagger-ui-bundle.js` cita no cabeçalho um `swagger-ui-bundle.js.LICENSE.txt`
+que o pacote `swagger-ui-dist` não publica; para ele valem o `LICENSE` e o
+`NOTICE` do pacote, acima.
+
+Até 12/2026 esta pasta redistribuía os três bundles sem nenhum desses textos.
+`gateway/tests/test_licencas.py` impede que volte a acontecer.
+
+**Atualizar** = baixar a versão nova do npm e trocar o bundle **e** os arquivos
+de licença da mesma versão.
