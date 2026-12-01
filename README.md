@@ -428,20 +428,41 @@ Se você precisa **gerar boletos**, **processar arquivos CNAB** ou **conciliar p
 
 ## Bancos Suportados
 
-| Banco | Cód | Boleto | Remessa | Retorno | PIX |
-|-------|:---:|:------:|:-------:|:-------:|:---:|
-| Banco do Brasil | 001 | ✅ | 400 + 240 | 400 | ✅ |
-| Santander | 033 | ✅ | 400 + 240 | 400 + 240 | ✅ |
-| Caixa | 104 | ✅ | 240 | 240 | ✅ |
-| Bradesco | 237 | ✅ | 400 | 400 | ✅ |
-| **Banco C6** | **336** | ✅ | 400 | 400 | ✅ |
-| Itaú | 341 | ✅ | 400 | 400 | ✅ |
-| Sicredi | 748 | ✅ | 240 | 240 | — |
-| Sicoob | 756 | ✅ | 400 + 240 | 240 | ✅ |
-| Banrisul | 041 | ✅ | 400 | 400 | — |
-| Unicred | 136 | ✅ | 400 + 240 | 400 | — |
-| Inter | 077 | ✅ | 400 | 400 | — |
-| + 8 bancos | — | ✅ | — | — | — |
+Os 19 da engine, um por linha, em ordem de código. Em negrito, os que também
+têm o caminho online.
+
+| Banco | Cód | Boleto | Remessa CNAB | Retorno CNAB | PIX na remessa | Online (API) |
+|-------|:---:|:------:|:------------:|:------------:|:--------------:|:------------:|
+| Banco do Brasil | 001 | ✅ | 400 + 240 | 400 | 240 | — |
+| Banco do Nordeste | 004 | ✅ | 400 | 400 | — | — |
+| Banestes | 021 | ✅ | — | — | — | — |
+| Santander | 033 | ✅ | 400 + 240 | 400 + 240 | 400 | — |
+| Banrisul | 041 | ✅ | 400 | 400 | — | — |
+| BRB | 070 | ✅ | 400 | 400 | — | — |
+| **Inter** | **077** | ✅ | 400 | 400 | — | ✅ |
+| Ailos | 085 | ✅ | 240 | 240 | — | — |
+| CrediSIS | 097 | ✅ | 400 | 400 | — | — |
+| Caixa | 104 | ✅ | 240 | 240 | 240 | — |
+| Unicred | 136 | ✅ | 400 + 240 | 400 | — | — |
+| Bradesco | 237 | ✅ | 400 | 400 | 400 | — |
+| **Banco C6** | **336** | ✅ | 400 | 400 | 400 | ✅ |
+| **Itaú** | **341** | ✅ | 400 | 400 | 400 | ✅¹ |
+| HSBC | 399 | ✅ | — | — | — | — |
+| Safra | 422 | ✅ | 400 | 400 | — | — |
+| Citibank | 745 | ✅ | 400 | genérico² | — | — |
+| Sicredi | 748 | ✅ | 240 | 400 + 240 | — | — |
+| **Sicoob** | **756** | ✅ | 400 + 240 | 400 + 240 | 240 | ✅ |
+
+- **PIX na remessa** é o layout em que a remessa leva o QR do boleto híbrido
+  (`pix=true`); o Pix cobrança e o Pix Automático são do caminho online.
+- **Retorno CNAB** lista os layouts com mapa próprio do banco na engine.
+- ² Sem mapa próprio, o retorno é lido pelo layout genérico, e cada item da
+  resposta traz `layout_generico: true`: confira as posições antes de baixar
+  título. Vale para o retorno do Citibank e para o 240 do Banco do Brasil e da
+  Unicred.
+- Banestes e HSBC emitem boleto, mas não têm remessa nem retorno na engine.
+- ¹ O Itaú nasce desligado no caminho online: liga com `ITAU_REGISTERED_READY`
+  (nota em "Dois mundos, um contrato").
 
 > Use `GET /api/bancos` para capacidades completas em tempo real, incluindo carteiras aceitas e formatos PIX.
 

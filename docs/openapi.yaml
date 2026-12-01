@@ -85,7 +85,7 @@ info:
     url: https://msbrasil.inf.br
   license:
     name: MIT
-    url: https://opensource.org/licenses/MIT
+    url: https://github.com/Maxwbh/cobranca-api/blob/main/LICENSE
 
 servers:
   # Não há instância pública: este produto é self-hosted, e o host é sempre o de
