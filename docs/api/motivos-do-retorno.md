@@ -1,10 +1,10 @@
 # Motivos do retorno — por que o banco recusou
 
 > Versão do serviço: `GET /api/metadata`.
-> 🕒 Revisado em 2026-12-14 contra a engine, **banco a banco**. Cada posição
-> abaixo é a que a engine lê, e `gateway/tests/test_motivos_do_retorno.py`
-> falha se a página e a engine divergirem. Os exemplos de resposta são de
-> arquivos reais.
+> 🕒 Revisado em 2026-12-14 contra a engine **pyCobrança 1.1.3**, banco a
+> banco. Cada posição abaixo é a que a engine lê, conferida pela engine contra
+> o manual do banco, e `gateway/tests/test_motivos_do_retorno.py` falha se a
+> página e a engine divergirem. Os exemplos de resposta são de arquivos reais.
 
 Esta página é para quem integra **outro sistema** ao `POST /api/retorno`: ERP,
 conciliação, régua de cobrança. Ela responde três perguntas:
@@ -46,7 +46,7 @@ Resposta real ao retorno CNAB 400 do Sicoob (um título pago e um recusado):
 *(Campos de data e valor omitidos aqui. A resposta traz todos.)*
 
 - **`motivos` é sempre lista**, mesmo no banco que grava um código só (Sicoob,
-  Safra) ou texto livre (Inter). O consumidor trata um tipo só.
+  Safra, Unicred) ou texto livre (Inter, BRB). O consumidor trata um tipo só.
 - **Sem motivo, a chave não vem.** Faixa em branco ou zerada não é motivo. A
   liquidação do Sicoob grava `00` e a do Safra `000`, e nenhuma das duas vira
   `motivos`.
@@ -60,7 +60,8 @@ Resposta real ao retorno CNAB 400 do Sicoob (um título pago e um recusado):
 >
 > Uma integração que migrou e continuou lendo `motivo_ocorrencia` recebe um
 > texto plausível e perde o motivo, sem erro nenhum. Até 12/2026 a API nem
-> tinha `motivos`: a engine lia os códigos e a resposta os descartava.
+> tinha `motivos`: a engine lia os códigos e a resposta os descartava. O campo
+> chegou com a pyCobrança 1.1.3, que também corrigiu a faixa de cinco bancos.
 
 ## Que tabela traduz o código
 
@@ -97,38 +98,55 @@ continua conferível no manual.
 Posições em base 1, como nos manuais. **Formato** é como a engine recorta a
 faixa:
 
-- **pares**: códigos de 2 posições, descartando os `00`;
-- **quádruplas**: códigos de 4 posições;
+- **pares**, **trios**, **quádruplas**: códigos de 2, 3 ou 4 posições,
+  descartando os que valem zero;
 - **único**: a faixa inteira é um código só;
-- **texto**: motivo por extenso.
+- **texto**: motivo por extenso;
+- **bandeiras**: cada posição é um erro (ver o Banco do Nordeste).
 
-| Banco | Cód | Onde no arquivo | Formato | Chega em `motivos`? | Fonte da posição |
+| Banco | Cód | Onde no arquivo | Formato | Chega em `motivos`? | Manual conferido pela engine |
 |---|:---:|---|---|:---:|---|
-| Banco do Brasil | 001 | 87–88 | pares (descarta zeros) | ✅ | herdada do BRCobrança¹ |
-| Banco do Nordeste | 004 | 280–394 | texto | ❌² | herdada do BRCobrança¹ |
-| Santander | 033 | 137–146 | pares | ✅ | herdada do BRCobrança¹ |
-| Banrisul | 041 | 383–392 | único | ✅ | herdada do BRCobrança¹ |
-| BRB | 070 | 365–394 | texto | ✅ | herdada do BRCobrança¹ |
-| Inter | 077 | 241–380 | texto livre, quando a ocorrência é `03` | ✅ | Manual CNAB 400 V9 (06/07/2026), seção 5.2 |
-| CrediSIS | 097 | a engine não lê motivo | — | ❌ | — |
-| Unicred | 136 | 319–326 | pares | ✅ | herdada do BRCobrança¹ |
-| Bradesco | 237 | 319–328 | pares (até 5) | ✅ | herdada do BRCobrança¹ |
-| Banco C6 | 336 | 378–393 | quádruplas | ✅ | herdada do BRCobrança¹ |
-| Itaú | 341 | 378–385 | pares (até 4) | ✅ | herdada do BRCobrança¹ |
+| Banco do Brasil | 001 | 87–88 | pares (descarta zeros) | ✅ | CBR643, convênios de 7 posições (jul/2023), campo 14 e nota 05¹ |
+| Banco do Nordeste | 004 | 280–394 | bandeiras, só em registro rejeitado² | ✅ | *Novo Manual Leiaute CNAB 400* v2.0 (15/07/2011), notas 7 e 8 |
+| Santander | 033 | 137–145 | trios (até 3 códigos) | ✅ | H7800 v2.38 (out/2026), nota 31 |
+| Banrisul | 041 | 383–392 | pares, nas ocorrências 03, 16 e 18 | ✅ | Leiaute CNAB 400 Padrão Febraban, ed. 06-2 (jul/2015), item 3.6 |
+| BRB | 070 | 365–394 | texto (ex.: "CEP inválido") | ✅ | *BRB Cobrança — Manual e Leiautes* v077 (maio/2017) |
+| Inter | 077 | 241–380 | texto livre, quando a ocorrência é `03` | ✅ | Manual CNAB 400 V9 (06/07/2026), seção 5.2³ |
+| CrediSIS | 097 | a engine não lê motivo | — | ❌ | o layout não tem o campo |
+| Unicred | 136 | 319–326 | único (código de 2 ou 3 dígitos) | ✅ | *Layout de Retorno de Boletos – CNAB 400* (Unicred do Brasil)⁴ |
+| Bradesco | 237 | 319–328 | pares (até 5) | ✅ | Manual 4008.524.0121, versão 11 |
+| Banco C6 | 336 | 378–393 | quádruplas (até 4) | ✅ | *Layout de Arquivos CNAB 400* v2.7 (jul/2025), campo 143, nota 13 |
+| Itaú | 341 | 378–385 | pares (até 4)⁵ | ✅ | *Layout de Arquivos – CNAB 400* (jan/2017), nota 20 |
 | Safra | 422 | 105–107 | único (código de rejeição, 3 posições) | ✅ | Leiaute de Arquivos Safra, Cobrança CNAB 400, seção 6.2 |
 | Sicredi | 748 | 319–328 | pares (até 5) | ✅ | Manual CNAB 400 v2.4 (26/09/2022), seção 9.2 · retorno real |
 | Sicoob | 756 | 81–82 | único (código de baixa/recusa) | ✅ | `Layout_Cobranca_CNAB400.xls` (portal Sicoob, 19/05/2025) · retorno real |
 
-¹ **Herdada do BRCobrança:** a engine portou a posição do mapa Ruby, e ela não
-foi conferida com o manual do banco nesta revisão. É a que o BRCobrança usou
-por anos, mas é uma posição a confirmar, não uma posição confirmada. Antes de
-automatizar decisão sobre o motivo desses bancos, confira um retorno real
-contra o manual.
+A fonte de cada manual, com link e seção, está em
+[Fontes oficiais da engine](https://github.com/Maxwbh/pyCobranca/blob/main/docs/bancos/fontes-oficiais.md).
 
-² **Banco do Nordeste:** a faixa da engine (280–394) invade campos de valor.
-Num retorno **real** de liquidação, ela devolveu `000…0111000…`, lido de onde
-o banco grava valores. A API **não repassa** isso como motivo. Fica para a
-engine corrigir a faixa com o manual do BNB.
+¹ **Banco do Brasil:** a faixa traz a natureza do recebimento e, no comando
+`03`, o motivo da recusa. A engine conferiu a faixa do motivo, mas **não o
+mapa de retorno do BB inteiro**: o único retorno real do BB que ela tem lê o
+nosso número errado. Confira um retorno real antes de conciliar pelo BB.
+
+² **Banco do Nordeste:** a faixa não guarda códigos. Cada posição é um erro da
+"Tabela de Erros" do manual: um `1` na posição 280 é o erro `01`, na 281 o
+`02`, e assim até o `77`. A API devolve os números dos erros marcados
+(`["02", "05"]`). Isso só vale em registro **rejeitado**, que volta com o
+código do serviço original acrescido de 50 (`51` = entrada rejeitada). Em
+qualquer outra ocorrência, não há `motivos`. Até a engine 1.1.2, a faixa crua
+saía também na liquidação, onde o banco grava outra coisa.
+
+³ **Inter:** a engine tem só uma fixture montada a partir do manual, e nenhum
+retorno real.
+
+⁴ **Unicred:** o mapa foi conferido contra o manual, mas **nunca foi
+exercitado por um retorno real**. O arquivo de teste que se dizia do Unicred é
+um retorno do Banco do Brasil.
+
+⁵ **Itaú:** os códigos vêm nas rejeições (`03`, `15`, `16`, `17` e `18`). Na
+confirmação de entrada (`02`), a mesma faixa pode trazer uma mensagem
+informativa (tabela 10 do manual), e não um erro.
 
 **Citibank (745), Banestes (021) e HSBC (399)** não têm mapa de retorno 400
 próprio na engine. O arquivo é lido pelo layout de reserva, que é o do Itaú
@@ -137,19 +155,22 @@ sai de posições que podem não ser as daquele banco. Trate como suspeito.
 
 ## CNAB 240
 
-O motivo fica no **segmento T, posições 214–223**: até cinco códigos de 2
-posições, na posição do layout padrão FEBRABAN. Os significados seguem a
-tabela C047, que depende da ocorrência.
+O motivo fica no **segmento T**: até cinco códigos de 2 posições. Os
+significados seguem a tabela C047 da FEBRABAN, que depende da ocorrência.
 
 | Banco | Cód | Onde no arquivo | Chega em `motivos`? | Observação |
 |---|:---:|---|:---:|---|
-| Ailos | 085 | segmento T, 214–223 | ✅ | retorno real: liquidação com `["03"]` |
-| Caixa | 104 | segmento T, 214–223 | ✅ | retorno real: liquidação com `["02", "01", "01"]` |
-| Sicredi | 748 | segmento T, 214–223 | ✅ | |
-| Sicoob | 756 | segmento T, 214–223 | ✅ | retorno real: liquidação com `["03"]` |
-| Santander | 033 | — | ❌ | a faixa na engine está **invertida** (209–118), e o motivo nunca é lido |
+| Santander | 033 | segmento T, 209–218 | ✅ | H7815 v8.5 (fev/2026), notas 40-A e 40-C. Até a engine 1.1.2, a faixa estava invertida e o motivo nunca era lido. Retorno real: liquidação com `["04"]` |
+| Ailos | 085 | segmento T, 214–223 | ✅ | posição do padrão FEBRABAN. Retorno real: liquidação com `["03"]` |
+| Caixa | 104 | segmento T, 214–223 | ✅ | posição do padrão FEBRABAN. Retorno real: liquidação com `["02", "01", "01"]` |
+| Sicredi | 748 | segmento T, 214–223 | ✅ | posição do padrão FEBRABAN |
+| Sicoob | 756 | segmento T, 214–223 | ✅ | posição do padrão FEBRABAN. Retorno real: liquidação com `["03"]` |
 | Banco do Brasil | 001 | segmento T, 214–223 | ✅ | sem mapa 240 próprio: `layout_generico: true` |
 | Unicred | 136 | segmento T, 214–223 | ✅ | sem mapa 240 próprio: `layout_generico: true` |
+
+Na conferência de 14/12/2026, a engine releu o manual 240 só do Santander. Nos
+demais, a posição 214–223 é a do layout padrão FEBRABAN, e os retornos reais
+de Ailos, Caixa e Sicoob a confirmam na prática.
 
 ## Para quem integra
 

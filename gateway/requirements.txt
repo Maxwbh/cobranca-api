@@ -21,7 +21,12 @@ psycopg[binary]>=3.1
 # `test_o_sequencial_do_header_e_o_mesmo_do_nome` passa a exigir o alinhamento:
 # com a 1.1.1 instalada aquele caso fica VERMELHO, então o piso é dependência
 # real e não preferência.
-pycobranca>=1.1.2,<2
+#
+# Piso 1.1.3: `motivos` no `RetornoItem` vem da engine, com a faixa de cada
+# banco conferida contra o manual (Santander 240 era invertida, Santander 400
+# partia códigos de 3 em pares, BNB devolvia a "Tabela de Erros" crua). Com a
+# 1.1.2 a chave some da resposta e `test_motivos_do_retorno.py` fica vermelho.
+pycobranca>=1.1.3,<2
 pypdf>=4.0        # merge de boletos em PDF único (/api/boleto/multi)
 pyyaml>=6.0.3       # spec OpenAPI do offline
 python-multipart>=0.0.9  # uploads multipart (/api/remessa, /api/retorno, /api/ofx)

@@ -21,6 +21,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### Alterado
 - **`motivo_ocorrencia` documentado como o que é**: o rótulo do código de ocorrência, não o motivo. Quem vem do BRCobrança, onde o mesmo nome era a lista de códigos do motivo, passa a ler `motivos`.
+- **Engine pyCobrança 1.1.3** (piso da imagem). O motivo de cada banco foi conferido contra o manual: o Santander 240 passa a trazer motivo, o Santander 400 devolve códigos de 3 dígitos inteiros, e o Banco do Nordeste devolve os erros marcados, só em registro rejeitado.
+- **Banco do Nordeste 400: `data_credito` deixa de vir.** Trazia a data de vencimento; o manual não tem a data de crédito no registro de detalhe.
 
 ## [3.0.1] - 2026-11-03
 

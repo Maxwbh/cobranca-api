@@ -1618,7 +1618,7 @@ components:
             Versão da **engine pyCobrança** — não a da API. A versão da API
             está em `GET /api/metadata` (`api.version`), e as duas não andam
             juntas.
-          example: '1.1.2'
+          example: '1.1.3'
         engine:
           type: string
           example: pycobranca
@@ -1656,7 +1656,7 @@ components:
           properties:
             version:
               type: string
-              example: '1.1.2'
+              example: '1.1.3'
             repository:
               type: string
               example: https://github.com/Maxwbh/pyCobranca
@@ -2791,9 +2791,9 @@ components:
             da FEBRABAN. Posição, formato e fonte por banco:
             [motivos do retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
 
-            Não vem no Banco do Nordeste (a faixa da engine invade campos de
-            valor), no CrediSIS (a engine não lê motivo) nem no Santander
-            CNAB 240 (a faixa da engine está invertida).
+            No **Banco do Nordeste**, o motivo é a "Tabela de Erros" do manual
+            (cada posição marcada é um erro) e só vem em registro rejeitado,
+            ocorrência `51` em diante. O **CrediSIS** não tem o campo.
           example: ['37', '48']
         layout_generico:
           type: boolean

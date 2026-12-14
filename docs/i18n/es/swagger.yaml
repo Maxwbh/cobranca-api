@@ -4579,11 +4579,11 @@ textos:
     [motivos do retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
 
 
-    Não vem no Banco do Nordeste (a faixa da engine invade campos de
+    No **Banco do Nordeste**, o motivo é a "Tabela de Erros" do manual
 
-    valor), no CrediSIS (a engine não lê motivo) nem no Santander
+    (cada posição marcada é um erro) e só vem em registro rejeitado,
 
-    CNAB 240 (a faixa da engine está invertida).
+    ocorrência `51` em diante. O **CrediSIS** não tem o campo.
 
     '
   es: '**Por qué** sucedió la ocurrencia — los códigos del motivo **como el
@@ -4615,10 +4615,10 @@ textos:
     [motivos del retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
 
 
-    No viene en Banco do Nordeste (el campo de la engine invade campos de
+    En **Banco do Nordeste**, el motivo es la "Tabla de Errores" del manual
 
-    valor), en CrediSIS (la engine no lee el motivo) ni en Santander
+    (cada posición marcada es un error) y solo viene en registro rechazado,
 
-    CNAB 240 (el campo de la engine está invertido).
+    ocurrencia `51` en adelante. **CrediSIS** no tiene el campo.
 
     '

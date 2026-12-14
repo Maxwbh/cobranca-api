@@ -4,8 +4,13 @@
 # Até 12/2026 não chegava. A engine lia os códigos do motivo nas posições de
 # cada banco, e a API os descartava: `motivo_ocorrencia` saía só com o rótulo
 # do código de ocorrência ("Entrada rejeitada"). No BRCobrança, o mesmo nome era
-# a LISTA DE CÓDIGOS do motivo. Quem migrou de lá lia o rótulo achando que era
-# o motivo, e nenhum sistema tinha como saber por que um título foi recusado.
+# a LISTA DE CÓDIGOS do motivo. Quem migrou lia o rótulo achando que era o
+# motivo, e nenhum sistema tinha como saber por que um título foi recusado.
+#
+# Desde a pyCobrança 1.1.3, `motivos` vem da própria engine, com a faixa de cada
+# banco conferida contra o manual. Este guarda mede a resposta da API, não a
+# engine por dentro: se uma versão da engine deixar de entregar o campo, ou
+# mudar uma faixa sem a página acompanhar, ele fica vermelho.
 #
 # Os arquivos aqui são sintéticos: um título por arquivo, com o motivo gravado
 # na faixa que a engine lê para aquele banco. Assim o guarda roda no CI, sem
@@ -26,15 +31,10 @@ from pycobranca.cnab.retorno.cnab400 import LAYOUTS_400
 RAIZ = Path(__file__).resolve().parents[2]
 PAGINA = RAIZ / "docs" / "api" / "motivos-do-retorno.md"
 
-#: Bancos em que a faixa do motivo, na engine, cobre outros campos — o que sai
-#: dali não é motivo. Medido no retorno real do BNB (fixture da engine): num
-#: título LIQUIDADO, a faixa 280-394 devolveu "000…0111000…", lido de campos
-#: de valor. A API não repassa isso como motivo.
-SEM_MOTIVO_CONFIAVEL_400 = {"004"}
-
 #: Amostras por modo de leitura: o que se grava na faixa e o que deve sair.
 AMOSTRA = {
     "chunk2": ("3748", ["37", "48"]),
+    "chunk3": ("371013", ["371", "013"]),
     "chunk4": ("A001A002", ["A001", "A002"]),
     "bb2": ("52", ["52"]),
 }
@@ -78,8 +78,10 @@ def _post(client, arquivo: bytes, codigo: str, layout: str) -> dict:
     return itens[0]
 
 
+#: O BNB não grava códigos: a faixa é uma tabela de bandeiras, e só vale em
+#: registro rejeitado. Tem guardas próprios, mais abaixo.
 _COM_MOTIVO_400 = sorted(c for c, lay in LAYOUTS_400.items()
-                         if "motivo_ocorrencia" in lay and c not in SEM_MOTIVO_CONFIAVEL_400)
+                         if "motivo_ocorrencia" in lay and lay["motivo_ocorrencia"][2] != "bnb")
 
 
 @pytest.mark.parametrize("codigo", _COM_MOTIVO_400)
@@ -110,7 +112,18 @@ def test_motivo_zerado_ou_em_branco_nao_vira_motivo(client, codigo):
         assert "motivos" not in item, f"{codigo} {gravado!r}: {item}"
 
 
-def test_o_bnb_nao_repassa_a_faixa_que_invade_campos_de_valor(client):
+def test_o_bnb_rejeitado_devolve_os_erros_marcados_na_tabela(client):
+    """No BNB cada posição da faixa 280-394 é uma bandeira: "1" na primeira é
+    o erro 01, na segunda o 02. Só vale em registro rejeitado, que volta com o
+    código do serviço original + 50 (51 = entrada rejeitada)."""
+    bandeiras = "0100100" + "0" * 108
+    item = _post(client, _arquivo_400("004", "51", bandeiras), "004", "400")
+    assert item["motivos"] == ["02", "05"]
+
+
+def test_o_bnb_liquidado_nao_le_a_faixa_como_erro(client):
+    """A fixture real de liquidação do BNB tem "1"s nessa faixa, que não são
+    erro. Até a engine 1.1.2 isso saía como motivo."""
     item = _post(client, _arquivo_400("004", "06", "0" * 17 + "111" + "0" * 20), "004", "400")
     assert "motivos" not in item
 
@@ -126,13 +139,11 @@ def test_a_recusa_240_traz_os_codigos_do_segmento_t(client, codigo):
     assert item.get("motivos") == ["09", "12"], f"{codigo}: {item}"
 
 
-def test_o_santander_240_e_o_unico_240_sem_faixa_valida():
-    """A engine tem a faixa do Santander 240 invertida (209-118): o motivo
-    nunca é lido. A página tem de dizer isso, e o guarda acusa quando a engine
-    corrigir — aí a página muda junto."""
-    a, b, _ = LAYOUTS_240["033"]["ranges"]["motivo_ocorrencia"]
-    assert a > b, "a engine corrigiu a faixa do Santander 240 — atualize a página e este guarda"
-    assert [c for c in LAYOUTS_240 if c != "default" and c not in _COM_MOTIVO_240] == ["033"]
+def test_todo_banco_240_com_mapa_proprio_tem_faixa_de_motivo_valida():
+    """Até a engine 1.1.2 a faixa do Santander 240 era invertida (209-118) e o
+    motivo nunca era lido. Faixa invertida dá recorte vazio, sem erro nenhum."""
+    invertidas = [c for c in LAYOUTS_240 if c != "default" and c not in _COM_MOTIVO_240]
+    assert not invertidas, f"faixa de motivo invertida: {invertidas}"
 
 
 # --------------------------------------------------------------------------- #
