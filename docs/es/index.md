@@ -127,7 +127,7 @@ nombre del campo, el código HTTP y las claves del JSON no cambian:
 
 Y el **retorno CNAB** — lo que el banco devuelve diciendo qué se pagó — sale
 también como tabla: `POST /api/retorno?formato=csv` devuelve un CSV con el
-encabezado en español para la contabilidad, con las mismas diez columnas del
+encabezado en español para la contabilidad, con las mismas once columnas del
 JSON.
 
 Hay scripts listos, que corren contra su container, en

@@ -16,6 +16,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+- **`motivos` no retorno CNAB**: o porquê da ocorrência (o que o banco recusou numa entrada rejeitada), em códigos como o banco gravou, sempre em lista. A chave só vem quando o arquivo traz motivo. No CSV, coluna *Motivos*. Posição e tabela por banco em [motivos do retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
+
+### Alterado
+- **`motivo_ocorrencia` documentado como o que é**: o rótulo do código de ocorrência, não o motivo. Quem vem do BRCobrança, onde o mesmo nome era a lista de códigos do motivo, passa a ler `motivos`.
+
 ## [3.0.1] - 2026-11-03
 
 ### Adicionado

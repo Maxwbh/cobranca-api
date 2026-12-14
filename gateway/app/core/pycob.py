@@ -1245,6 +1245,25 @@ def nome_de_remessa(remessa: Any) -> str | None:
     return str(proprio()) if callable(proprio) else None
 
 
+#: (layout, banco) em que a faixa de motivo da engine cobre outros campos. No
+#: BNB 400 ela vai de 280 a 394 e, num retorno real de LIQUIDAÇÃO, devolveu
+#: "000…0111000…" lido de campos de valor. Repassar isso como motivo seria dar
+#: ao consumidor um código que o banco não escreveu.
+_SEM_MOTIVO_CONFIAVEL = {("400", "004")}
+
+
+def _motivos(bruto: list[str] | str | None) -> list[str]:
+    """Códigos do motivo como o banco escreveu, sempre em lista.
+
+    A engine devolve lista (bancos de código em pares/quádruplas) ou texto (os
+    de faixa crua: Inter em texto livre, Sicoob, Safra...). A API devolve
+    sempre lista, para o consumidor tratar um tipo só. Vazio e zero não são
+    motivo: a liquidação do Sicoob grava "00", a do Safra "000".
+    """
+    valores = bruto if isinstance(bruto, list) else [bruto] if bruto else []
+    return [v.strip() for v in valores if v and v.strip() and set(v.strip()) != {"0"}]
+
+
 def parse_retorno(conteudo: bytes, layout_hint: str | None = None,
                   bank: str | None = None) -> list[dict[str, Any]]:
     """Lê o retorno CNAB direto dos bytes do upload.
@@ -1288,6 +1307,17 @@ def parse_retorno(conteudo: bytes, layout_hint: str | None = None,
     # o `07` do Inter é "cancelado" e não "liquidação parcial". Sem passá-lo, a
     # conciliação lia o oposto do que o banco quis dizer.
     itens = [retorno_item_para_api(r, layout=layout, banco=codigo) for r in registros]
+    # O PORQUÊ da ocorrência. A engine lê os códigos do motivo na faixa de cada
+    # banco, e `retorno_item_para_api` os descartava: `motivo_ocorrencia` é o
+    # rótulo do CÓDIGO DE OCORRÊNCIA ("Entrada rejeitada"), não o motivo. Sem
+    # isto, nenhum sistema sabia por que um título foi recusado — e quem veio do
+    # BRCobrança, onde `motivo_ocorrencia` era a lista de códigos, lia o rótulo
+    # achando que era o motivo. Mapa por banco: docs/api/motivos-do-retorno.md.
+    if (layout, codigo) not in _SEM_MOTIVO_CONFIAVEL:
+        for item, registro in zip(itens, registros):
+            motivos = _motivos(registro.motivo_ocorrencia)
+            if motivos:
+                item["motivos"] = motivos
 
     # A engine avisa quando não tem o mapa do banco e leu com o layout de
     # reserva. É a falha mais perigosa do parsing porque a saída é plausível —

@@ -4324,7 +4324,18 @@ textos:
   es: Fecha de la ocurrencia, en el formato del layout.
 - pt: Código da ocorrência bancária
   es: Código de la ocurrencia bancaria
-- pt: 'Descrição da ocorrência, **no vocabulário do banco do arquivo**.
+- pt: 'Descrição do **código de ocorrência** (`codigo_ocorrencia`), **no
+
+    vocabulário do banco do arquivo**. É o *que* aconteceu ("Entrada
+
+    rejeitada"), não o *porquê* — o porquê está em `motivos`.
+
+
+    ⚠️ **Vindo do BRCobrança:** lá, `motivo_ocorrencia` era a lista de
+
+    códigos do motivo. Aqui o mesmo nome é o rótulo da ocorrência; os
+
+    códigos estão em `motivos`.
 
 
     O mesmo código significa coisas opostas em bancos diferentes: o `40`
@@ -4338,7 +4349,18 @@ textos:
     por pago um título protestado.
 
     '
-  es: 'Descripción de la ocurrencia, **en el vocabulario del banco del archivo**.
+  es: 'Descripción del **código de ocurrencia** (`codigo_ocorrencia`), **en el
+
+    vocabulario del banco del archivo**. Es el *qué* sucedió ("Entrada
+
+    rejeitada"), no el *porqué* — el porqué está en `motivos`.
+
+
+    ⚠️ **Viniendo de BRCobrança:** allí, `motivo_ocorrencia` era la lista de
+
+    códigos del motivo. Aquí el mismo nombre es la etiqueta de la ocurrencia; los
+
+    códigos están en `motivos`.
 
 
     El mismo código significa cosas opuestas en bancos distintos: el `40`
@@ -4347,7 +4369,7 @@ textos:
 
     protestado* en **Safra**; el `07` es *liquidación parcial* en el general y
 
-    *cancelado* en **Inter**. En una conciliación, confundir los dos es dar
+    *cancelado* en **Inter**. En una conciliación, confundirlos es dar
 
     por pagado un título protestado.
 
@@ -4498,7 +4520,7 @@ textos:
     '
 - pt: O que fazer, quando a rota tem o que sugerir.
   es: Qué hacer, cuando la ruta tiene algo que sugerir.
-- pt: '`json` (padrão) ou `csv`. O CSV traz as **mesmas dez colunas** do
+- pt: '`json` (padrão) ou `csv`. O CSV traz as **mesmas onze colunas** do
 
     `RetornoItem`, sempre todas — vazias quando o arquivo não trouxe o
 
@@ -4513,7 +4535,7 @@ textos:
     gravou.
 
     '
-  es: '`json` (default) o `csv`. El CSV trae las **mismas diez columnas** del
+  es: '`json` (default) o `csv`. El CSV trae las **mismas once columnas** del
 
     `RetornoItem`, siempre todas — vacías cuando el archivo no trajo el
 
@@ -4526,5 +4548,77 @@ textos:
     ocurrencia queda en el vocabulario del banco, y las fechas como él las
 
     grabó.
+
+    '
+- pt: '**Por que** a ocorrência aconteceu — os códigos do motivo **como o
+
+    banco escreveu**, sem tradução. Numa entrada rejeitada (`03`), é
+
+    o que o banco recusou.
+
+
+    Sempre lista, mesmo nos bancos que gravam um código só ou texto
+
+    livre (o Inter escreve o motivo por extenso). Vem só quando o
+
+    arquivo traz motivo: faixa em branco ou zerada não é motivo, e a
+
+    chave é omitida.
+
+
+    **O significado depende do banco e da ocorrência.** No CNAB 240 a
+
+    tabela é a da FEBRABAN (nota C047), e ela muda conforme o
+
+    `codigo_ocorrencia`: numa rejeição, é o erro; numa liquidação, é o
+
+    canal. No CNAB 400, cada banco tem a sua própria tabela — não use a
+
+    da FEBRABAN. Posição, formato e fonte por banco:
+
+    [motivos do retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
+
+
+    Não vem no Banco do Nordeste (a faixa da engine invade campos de
+
+    valor), no CrediSIS (a engine não lê motivo) nem no Santander
+
+    CNAB 240 (a faixa da engine está invertida).
+
+    '
+  es: '**Por qué** sucedió la ocurrencia — los códigos del motivo **como el
+
+    banco los escribió**, sin traducción. En una entrada rechazada (`03`), es
+
+    lo que el banco rechazó.
+
+
+    Siempre lista, incluso en los bancos que graban un solo código o texto
+
+    libre (Inter escribe el motivo por extenso). Viene solo cuando el
+
+    archivo trae motivo: campo en blanco o en cero no es motivo, y la
+
+    clave se omite.
+
+
+    **El significado depende del banco y de la ocurrencia.** En CNAB 240 la
+
+    tabla es la de FEBRABAN (nota C047), y cambia según el
+
+    `codigo_ocorrencia`: en un rechazo, es el error; en una liquidación, es el
+
+    canal. En CNAB 400, cada banco tiene su propia tabla — no use la
+
+    de FEBRABAN. Posición, formato y fuente por banco:
+
+    [motivos del retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
+
+
+    No viene en Banco do Nordeste (el campo de la engine invade campos de
+
+    valor), en CrediSIS (la engine no lee el motivo) ni en Santander
+
+    CNAB 240 (el campo de la engine está invertido).
 
     '

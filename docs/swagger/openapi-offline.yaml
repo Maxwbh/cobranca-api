@@ -912,7 +912,7 @@ paths:
           in: query
           required: false
           description: |
-            `json` (padrão) ou `csv`. O CSV traz as **mesmas dez colunas** do
+            `json` (padrão) ou `csv`. O CSV traz as **mesmas onze colunas** do
             `RetornoItem`, sempre todas — vazias quando o arquivo não trouxe o
             campo —, separadas por ponto e vírgula e com vírgula decimal: abre
             direto na planilha. O **cabeçalho** sai no idioma do chamador
@@ -2757,13 +2757,44 @@ components:
         motivo_ocorrencia:
           type: string
           description: |
-            Descrição da ocorrência, **no vocabulário do banco do arquivo**.
+            Descrição do **código de ocorrência** (`codigo_ocorrencia`), **no
+            vocabulário do banco do arquivo**. É o *que* aconteceu ("Entrada
+            rejeitada"), não o *porquê* — o porquê está em `motivos`.
+
+            ⚠️ **Vindo do BRCobrança:** lá, `motivo_ocorrencia` era a lista de
+            códigos do motivo. Aqui o mesmo nome é o rótulo da ocorrência; os
+            códigos estão em `motivos`.
 
             O mesmo código significa coisas opostas em bancos diferentes: o `40`
             é *baixa por ter sido liquidado* no mapa geral e *baixa de título
             protestado* no **Safra**; o `07` é *liquidação parcial* no geral e
             *cancelado* no **Inter**. Numa conciliação, confundir os dois é dar
             por pago um título protestado.
+        motivos:
+          type: array
+          items:
+            type: string
+          description: |
+            **Por que** a ocorrência aconteceu — os códigos do motivo **como o
+            banco escreveu**, sem tradução. Numa entrada rejeitada (`03`), é
+            o que o banco recusou.
+
+            Sempre lista, mesmo nos bancos que gravam um código só ou texto
+            livre (o Inter escreve o motivo por extenso). Vem só quando o
+            arquivo traz motivo: faixa em branco ou zerada não é motivo, e a
+            chave é omitida.
+
+            **O significado depende do banco e da ocorrência.** No CNAB 240 a
+            tabela é a da FEBRABAN (nota C047), e ela muda conforme o
+            `codigo_ocorrencia`: numa rejeição, é o erro; numa liquidação, é o
+            canal. No CNAB 400, cada banco tem a sua própria tabela — não use a
+            da FEBRABAN. Posição, formato e fonte por banco:
+            [motivos do retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
+
+            Não vem no Banco do Nordeste (a faixa da engine invade campos de
+            valor), no CrediSIS (a engine não lê motivo) nem no Santander
+            CNAB 240 (a faixa da engine está invertida).
+          example: ['37', '48']
         layout_generico:
           type: boolean
           description: |
