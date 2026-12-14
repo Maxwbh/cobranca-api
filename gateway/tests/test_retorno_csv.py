@@ -4,7 +4,7 @@
 # Fase 3 do roadmap Mercosul ("exportação de liquidações com cabeçalho em
 # espanhol"). Medido antes de escrever: o JSON devolve um item por registro,
 # com as chaves do `RetornoItem` e a chave OMITIDA quando o arquivo não trouxe
-# o campo. O CSV fixa as dez colunas, vazias nesse caso, para a planilha não
+# o campo. O CSV fixa as onze colunas, vazias nesse caso, para a planilha não
 # mudar de forma de um arquivo para outro.
 from __future__ import annotations
 
@@ -106,9 +106,14 @@ def test_bank_desconhecido_e_400_e_nunca_chega_ao_header(client, bank):
 
 def test_retorno_csv_puro():
     itens = [{"nosso_numero": "1", "valor_pago": 10.5, "layout_generico": True},
-             {"nosso_numero": "2", "valor_pago": 0.0, "layout_generico": False, "motivo_ocorrencia": "a;b"}]
+             {"nosso_numero": "2", "valor_pago": 0.0, "layout_generico": False, "motivo_ocorrencia": "a;b",
+              "motivos": ["37", "48"]}]
     linhas = _linhas(retorno_csv(itens, "es"))
-    assert linhas[1][0] == "1" and linhas[1][5] == "10,50" and linhas[1][9] == "sí"
-    assert linhas[2][8] == "a;b", "ponto e vírgula dentro do valor é escapado pelo csv"
+    col = {c: i for i, c in enumerate(COLUNAS)}
+    assert linhas[1][0] == "1" and linhas[1][col["valor_pago"]] == "10,50"
+    assert linhas[1][col["layout_generico"]] == "sí"
+    assert linhas[1][col["motivos"]] == "", "sem motivo, célula vazia"
+    assert linhas[2][col["motivo_ocorrencia"]] == "a;b", "ponto e vírgula dentro do valor é escapado pelo csv"
+    assert linhas[2][col["motivos"]] == "37, 48", "a lista de motivos vira uma célula só"
     assert len(linhas) == 3 and all(len(l) == len(COLUNAS) for l in linhas)
     assert retorno_csv([], "xx").startswith("\ufeffNosso número;"), "idioma desconhecido cai em pt"

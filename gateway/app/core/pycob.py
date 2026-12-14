@@ -1288,6 +1288,10 @@ def parse_retorno(conteudo: bytes, layout_hint: str | None = None,
     # o `07` do Inter é "cancelado" e não "liquidação parcial". Sem passá-lo, a
     # conciliação lia o oposto do que o banco quis dizer.
     itens = [retorno_item_para_api(r, layout=layout, banco=codigo) for r in registros]
+    # `motivos` (o PORQUÊ da ocorrência) vem da engine (pyCobrança 1.1.3+), com as
+    # faixas conferidas contra o manual de cada banco. `motivo_ocorrencia` é o
+    # rótulo do CÓDIGO de ocorrência, não o motivo — no BRCobrança o mesmo nome
+    # era a lista de códigos. Mapa por banco: docs/api/motivos-do-retorno.md.
 
     # A engine avisa quando não tem o mapa do banco e leu com o layout de
     # reserva. É a falha mais perigosa do parsing porque a saída é plausível —
