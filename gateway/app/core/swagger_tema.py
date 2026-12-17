@@ -10,6 +10,8 @@ plataforma.
 """
 from __future__ import annotations
 
+import html
+
 from pathlib import Path
 
 # A marca em 64x64, geometria idêntica a docs/assets/marca-escura.svg.
@@ -133,7 +135,7 @@ _PAGINA = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>__TITULO__</title>
+  <title>__TITULO__</title>__HEAD_SEO__
   <link rel="stylesheet" href="__ASSETS__/swagger-ui.css">
   <link rel="icon" href="__FAVICON__" type="image/svg+xml">
   <style>
@@ -369,11 +371,24 @@ def _ancoras(links: list[tuple[str, str, bool]]) -> str:
 def pagina_swagger(*, titulo: str, superficie: str, pill: str, detalhe: str,
                    tagline: str = TAGLINE, subtitulo: str = SUBTITULO,
                    links: list[tuple[str, str, bool]], spec_url: str,
-                   assets: str = ASSETS_SWAGGER, lang: str = "pt-BR") -> str:
-    """Monta a página do Swagger. `links` é (rótulo, href, primário?)."""
+                   assets: str = ASSETS_SWAGGER, lang: str = "pt-BR",
+                   descricao: str = "", canonico: str = "") -> str:
+    """Monta a página do Swagger. `links` é (rótulo, href, primário?).
+
+    `descricao` e `canonico` são para a cópia publicada no site, que o Google
+    indexa: sem eles, a página com mais impressões no Search Console saía sem
+    meta description nem URL canônica. No `/docs` do serviço ficam vazios e a
+    página sai como antes.
+    """
     ancoras = _ancoras(links)
+    head_seo = ""
+    if descricao:
+        head_seo += f'\n  <meta name="description" content="{html.escape(descricao)}">'
+    if canonico:
+        head_seo += f'\n  <link rel="canonical" href="{html.escape(canonico)}">'
     return (_PAGINA
             .replace("__TITULO__", titulo)
+            .replace("__HEAD_SEO__", head_seo)
             .replace("__LANG__", lang)
             .replace("__CSS_TOPBAR__", _CSS_TOPBAR)
             .replace("__MARCA__", _MARCA)

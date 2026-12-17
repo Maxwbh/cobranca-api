@@ -139,7 +139,11 @@ def gerar() -> dict[Path, str]:
             assets="./vendor",
         ),
         SAIDA / "offline.html": pagina_swagger(
-            titulo="Cobranca-API — Offline (Swagger)",
+            titulo="Swagger da API de boleto e CNAB (offline) — Cobranca-API",
+            descricao=("Documentação Swagger/OpenAPI interativa da Cobranca-API no modo "
+                       "offline: endpoints para gerar boleto, Bolepix, remessa e retorno "
+                       "CNAB 240/400 e ler OFX, em 19 bancos."),
+            canonico="https://maxwbh.github.io/cobranca-api/swagger/offline.html",
             superficie="Offline · pyCobrança",
             pill="19 bancos · sem convênio",
             # Sem a versão da engine, de propósito. `pycobranca` entra por faixa
