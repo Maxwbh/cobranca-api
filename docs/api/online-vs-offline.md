@@ -1,3 +1,8 @@
+---
+title: "Boleto online × offline: API do banco ou engine local (C6 e Sicoob)"
+description: "Comparação real entre emitir boleto pela API do banco (online) e pela engine local (offline) no C6 e no Sicoob: quem gera o documento, quem atribui o nosso número e o que muda."
+---
+
 # Boleto online × offline — C6 e Sicoob lado a lado
 
 Os dois caminhos entregam um boleto pagável. O que muda é **quem manda nos

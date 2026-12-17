@@ -1,3 +1,8 @@
+---
+title: "Referência da API REST de cobrança: boleto, Pix, carnê e webhooks"
+description: "Referência do gateway REST da Cobranca-API: autenticação, boleto, carnê, Pix dinâmico, Bolepix, checkout com cartão, extrato, conciliação, webhooks e Pix Automático."
+---
+
 # Cobranca-API Gateway (Python) — Referência da API
 
 > Gateway de cobrança multi-banco (`gateway/`, FastAPI). A versão corrente é a

@@ -1,3 +1,8 @@
+---
+title: "Boleto com PIX (Bolepix) via API REST e remessa CNAB"
+description: "Como gerar boleto com QR Code PIX (Bolepix) pela API REST da Cobranca-API e enviar os dados PIX na remessa CNAB 240/400, com o campo emv e troubleshooting."
+---
+
 # PIX Híbrido no Boleto
 
 > Versão do serviço: `GET /api/metadata`.

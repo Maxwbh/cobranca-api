@@ -1,3 +1,8 @@
+---
+title: "Motivos de rejeição no retorno CNAB, banco a banco"
+description: "Por que o banco recusou o título: em que campo vem o motivo no retorno CNAB 240/400, de que posição do arquivo ele sai e qual tabela traduz o código, banco a banco."
+---
+
 # Motivos do retorno — por que o banco recusou
 
 > Versão do serviço: `GET /api/metadata`.
