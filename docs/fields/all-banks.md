@@ -1,3 +1,8 @@
+---
+title: "Bancos suportados para boleto e CNAB: validação banco a banco"
+description: "Status de compatibilidade e particularidades de cada banco no caminho offline da Cobranca-API: boleto, nosso número e remessa/retorno CNAB."
+---
+
 # Todos os Bancos Suportados — Validação Completa
 
 > Status de compatibilidade e particularidades de cada banco no **caminho
