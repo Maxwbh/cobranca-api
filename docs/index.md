@@ -1,6 +1,11 @@
 ---
-title: Cobranca-API
-description: Cobrança bancária brasileira em API REST — boleto, CNAB, Pix, cartão e OFX.
+# `title` diferente do `site.title`: quando os dois são iguais, o jekyll-seo-tag
+# monta o <title> como "site.title | site.description" — dava ~200 caracteres
+# na home e o Google cortava no meio. Assim sai "<title> | Cobranca-API".
+title: API REST de boleto bancário, CNAB 240/400 e Pix
+description: >-
+  API REST para emitir boleto, Bolepix, Pix Automático, remessa e retorno
+  CNAB 240/400 e conciliação OFX em 19 bancos brasileiros. Open source, 100% Python.
 ---
 
 # Uma API REST para boleto bancário, Pix, CNAB 240/400 e OFX

@@ -1,6 +1,8 @@
 ---
 title: Open Finance — o que os bancos expõem e o que custaria consumir
-description: Levantamento do Open Finance Brasil para a Cobranca-API: o que o diretório de participantes diz dos quatro bancos integrados, o que a entrada exigiria e por que o escopo segue fora.
+# Entre aspas: com os dois-pontos soltos, o YAML era inválido e o Jekyll
+# descartava o front matter em silêncio (test_seo_do_site.py).
+description: "Open Finance Brasil para a Cobranca-API: o que os quatro bancos integrados expõem, o que a entrada exigiria e por que o escopo segue fora."
 ---
 
 # Open Finance — levantamento
