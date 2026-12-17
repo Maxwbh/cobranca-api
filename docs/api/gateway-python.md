@@ -301,6 +301,11 @@ curl -X DELETE http://localhost:8000/credenciais \
 
 ## 🧾 Cobrança (boleto)
 
+> **A API emite o que recebe.** Regra de negócio que decide *se* um boleto
+> pode sair, como bloquear a emissão enquanto um reajuste de contrato está
+> pendente, fica no sistema que chama a API, antes da chamada. Ver
+> [Bloqueio de emissão no sistema consumidor](./bloqueio-de-emissao.md).
+
 ### `POST /cobranca`
 Registra a cobrança. Com `provider=on&banco=c6` (e `C6_REGISTERED_READY=true`)
 usa a API REST do banco; senão renderiza offline na engine pyCobrança, no mesmo

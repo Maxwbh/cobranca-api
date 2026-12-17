@@ -33,6 +33,7 @@ Documentação técnica da **Cobranca-API** — plataforma REST de cobrança ban
 | [api/online-vs-offline.md](./api/online-vs-offline.md) | **Boleto online × offline** — C6 e Sicoob lado a lado, com documentos reais dos sandboxes |
 | [api/gateway-python.md#códigos-de-erro-comuns](./api/gateway-python.md) | **Erros** — o que a API responde quando o banco recusa, e o que fazer com cada faixa |
 | [api/troubleshooting.md](./api/troubleshooting.md) | Solução de problemas comuns |
+| [api/bloqueio-de-emissao.md](./api/bloqueio-de-emissao.md) | **Bloqueio de emissão no consumidor** — onde e como travar a emissão por regra de negócio própria (exemplo: HU-06, reajuste pendente) e como validar |
 | [api/motivos-do-retorno.md](./api/motivos-do-retorno.md) | **Motivos do retorno** — por que o banco recusou: campo `motivos`, posição e tabela por banco, migração do BRCobrança |
 | [api/ofx-parsing.md](./api/ofx-parsing.md) | Guia detalhado do endpoint OFX |
 | [api/pix.md](./api/pix.md) | Guia de PIX híbrido em boletos |
