@@ -24,6 +24,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Engine pyCobrança 1.1.3** (piso da imagem). O motivo de cada banco foi conferido contra o manual: o Santander 240 passa a trazer motivo, o Santander 400 devolve códigos de 3 dígitos inteiros, e o Banco do Nordeste devolve os erros marcados, só em registro rejeitado.
 - **Banco do Nordeste 400: `data_credito` deixa de vir.** Trazia a data de vencimento; o manual não tem a data de crédito no registro de detalhe.
 
+### Corrigido
+- **Pix Automático em banco que não o oferece**: o `422` dizia "confirmado nestes bancos: c6, inter, sicoob"; diz "implementado", porque contra o banco só o C6 foi validado. Em espanhol, a mensagem saía pela metade e agora sai inteira.
+
 ## [3.0.1] - 2026-11-03
 
 ### Adicionado

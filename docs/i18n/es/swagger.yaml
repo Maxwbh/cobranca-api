@@ -822,8 +822,8 @@ textos:
   es: Consulta la recurrencia (opcionalmente por el txid de la jornada).
 - pt: Revisar Recorrencia
   es: Revisar Recurrencia
-- pt: 'Gestão (Jornada 4): alteração ou cancelamento (ex.: {"status": "CANCELADA"}).'
-  es: 'Gestión (Jornada 4): modificación o cancelación (ej.: {"status": "CANCELADA"}).'
+- pt: 'Gestão da recorrência: alteração ou cancelamento (ex.: {"status": "CANCELADA"}).'
+  es: 'Gestión de la recurrencia: modificación o cancelación (ej.: {"status": "CANCELADA"}).'
 - pt: Campos do PATCH BACEN — subconjunto, não o objeto inteiro. Varia por jornada; veja os exemplos.
   es: Campos del PATCH BACEN — subconjunto, no el objeto entero. Varía por jornada; vea los ejemplos.
 - pt: Alterar o valor do ciclo
