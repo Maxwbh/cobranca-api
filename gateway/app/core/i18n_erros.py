@@ -41,6 +41,76 @@ CHAVES_DE_MENSAGEM = ("detail", "error", "erro", "message", "validation_errors",
 # grupo. Cada regra traz um exemplo em português que o guarda usa para provar
 # que a regra casa e que o resultado não tem português sobrando.
 # ---------------------------------------------------------------------------
+#: 422 de capacidade (`routers/_capacidades.exige_capacidade`): "banco 'x' não
+#: oferece <recurso>; <alternativa>". Cada router tem o seu recurso e a sua
+#: alternativa, e a frase caía no vocabulário de reserva, que troca palavra por
+#: palavra e deixava "existem", "hoje", "tratam" em português. As chaves são o
+#: texto EXATO dos routers; `tests/test_capacidade_em_espanhol.py` falha se um
+#: router ganhar recurso ou alternativa que não esteja aqui.
+RECURSOS_ES: dict[str, str] = {
+    "Bolepix": "Bolepix",
+    "link de pagamento com cartão": "link de pago con tarjeta",
+    "coleção de cobranças": "colección de cobranzas",
+    "sumário de cobranças": "resumen de cobranzas",
+    "conciliação de recebíveis": "conciliación de cuentas por cobrar",
+    "conciliação de transações": "conciliación de transacciones",
+    "extrato de conta": "extracto de cuenta",
+    "Pix Automático": "Pix Automático",
+}
+
+ALTERNATIVAS_ES: dict[str, str] = {
+    "Bolepix é exclusivo do C6 (/v2/bank_slips) — use `banco=c6`. Boleto sem o QR Pix é "
+    "`/cobranca`, que existe em todos":
+        "Bolepix es exclusivo de C6 (/v2/bank_slips) — use `banco=c6`. El boleto sin el QR Pix "
+        "es `/cobranca`, que existe en todos",
+    "link de pagamento existe no banco que oferece a funcionalidade — hoje o C6 "
+    "(/v1/checkouts); use `banco=c6`":
+        "el link de pago existe en el banco que ofrece la funcionalidad — hoy C6 "
+        "(/v1/checkouts); use `banco=c6`",
+    "coleção e sumário de cobranças existem no banco que os publica — hoje o Inter; use "
+    "`banco=inter`. C6 e Sicoob tratam um título por vez (`GET /cobranca/{id}`). No caminho "
+    "offline não há coleção: o estado vem do arquivo de retorno (`POST /api/retorno`) ou do OFX":
+        "la colección y el resumen de cobranzas existen en el banco que los publica — hoy "
+        "Inter; use `banco=inter`. C6 y Sicoob tratan un título a la vez (`GET /cobranca/{id}`). "
+        "En el camino offline no hay colección: el estado viene del archivo de retorno "
+        "(`POST /api/retorno`) o del OFX",
+    "conciliação de adquirência existe no banco que oferece a funcionalidade — hoje o C6 "
+    "(C6 Pay); use `banco=c6`. Para o caminho offline, concilie pelo arquivo de retorno "
+    "(`POST /api/retorno`) ou pelo OFX (`POST /api/ofx/parse`)":
+        "la conciliación de adquirencia existe en el banco que ofrece la funcionalidad — hoy "
+        "C6 (C6 Pay); use `banco=c6`. En el camino offline, concilie por el archivo de retorno "
+        "(`POST /api/retorno`) o por el OFX (`POST /api/ofx/parse`)",
+    "extrato existe no banco que oferece a API de conta — hoje C6, Sicoob e Inter; use "
+    "`banco=c6|sicoob|inter`. O caminho offline não tem conta para extrair: concilie pelo "
+    "arquivo de retorno (`POST /api/retorno`) ou pelo OFX do internet banking "
+    "(`POST /api/ofx/parse`)":
+        "el extracto existe en el banco que ofrece la API de cuenta — hoy C6, Sicoob e Inter; "
+        "use `banco=c6|sicoob|inter`. El camino offline no tiene cuenta de la cual extraer: "
+        "concilie por el archivo de retorno (`POST /api/retorno`) o por el OFX del internet "
+        "banking (`POST /api/ofx/parse`)",
+}
+
+#: A alternativa do Pix Automático tem a lista de bancos montada na hora.
+_ALTERNATIVA_PIX_AUTOMATICO = re.compile(
+    r"^Pix Automático exige o dialeto BACEN de recorrência, implementado nestes bancos: (?P<l>.+)$")
+
+
+def _alternativa_es(texto: str) -> str:
+    if texto in ALTERNATIVAS_ES:
+        return ALTERNATIVAS_ES[texto]
+    m = _ALTERNATIVA_PIX_AUTOMATICO.match(texto)
+    if m:
+        return ("Pix Automático requiere el dialecto BACEN de recurrencia, implementado en "
+                f"estos bancos: {m.group('l')}")
+    return traduzir_mensagem(texto, "es")  # alternativa nova: ao menos o vocabulário
+
+
+def _capacidade_es(m: re.Match) -> str:
+    recurso = m.group("r")
+    return (f"el banco '{m.group('b')}' no ofrece {RECURSOS_ES.get(recurso, recurso)}; "
+            f"{_alternativa_es(m.group('a'))}")
+
+
 REGRAS: list[tuple[str, str, str]] = [
     # --- gateway: documento, campo desconhecido, apelidos ---------------------
     (r"^(?P<c>\w+): CPF/CNPJ brasileiro inválido$",
@@ -72,13 +142,8 @@ REGRAS: list[tuple[str, str, str]] = [
     (r"^Banco não registrado na engine: (?P<r>.+)$", r"Banco no registrado en la engine: \g<r>",
      "Banco não registrado na engine: 'xpto' (999)"),
     (r"^Banco não suportado: (?P<r>.+)$", r"Banco no soportado: \g<r>", "Banco não suportado: 'xpto'"),
-    # Capacidade ausente no Pix Automático. A forma geral ("banco 'x' não
-    # oferece Y; <alternativa>") caía no vocabulário de reserva e saía pela
-    # metade: "no oferece ... exige o dialeto ... nestes bancos".
-    (r"^banco '(?P<b>[^']+)' não oferece Pix Automático; Pix Automático exige o dialeto BACEN "
-     r"de recorrência, implementado nestes bancos: (?P<l>.+)$",
-     r"el banco '\g<b>' no ofrece Pix Automático; Pix Automático requiere el dialecto BACEN "
-     r"de recurrencia, implementado en estos bancos: \g<l>",
+    # Capacidade ausente (ver RECURSOS_ES / ALTERNATIVAS_ES acima).
+    (r"^banco '(?P<b>[^']+)' não oferece (?P<r>.+?); (?P<a>.+)$", _capacidade_es,
      "banco 'itau' não oferece Pix Automático; Pix Automático exige o dialeto BACEN de "
      "recorrência, implementado nestes bancos: c6, inter, sicoob"),
     # --- gateway: `hint` das rotas (texto literal; o guarda estático varre os routers) ---
