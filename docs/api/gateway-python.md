@@ -820,21 +820,23 @@ Débito recorrente autorizado **uma vez** pelo pagador. O dialeto é o do BACEN
 (`rec`, `solicrec`, `locrec`, `cobr`), igual em todo PSP, e o gateway o
 implementa uma vez só — para um banco novo custa o prefixo e a autenticação.
 
-Quem oferece: **C6, Sicoob e Inter**. O **Itaú não** — as rotas respondem `422`
-nomeando quem oferece. O que cada banco de fato respondeu está em
-[pix-automatico.md](../development/pix-automatico.md).
+O dialeto está implementado para **C6, Sicoob e Inter**; o **Itaú não**, e as
+rotas respondem `422` nomeando quem tem. **Validado contra o banco, só o C6** —
+o estado de cada um está em [pix-automatico.md](../development/pix-automatico.md).
+Exemplos de cada jornada, do agendamento e de como validar estão no
+[guia de Pix Automático](./pix-automatico.md).
 
-| Método | Rota | Jornada |
+| Método | Rota | O que faz |
 |---|---|---|
 | `POST` | `/pix-automatico/recorrencias` | cria a recorrência (`rec`) |
 | `GET` | `/pix-automatico/recorrencias` | lista do período (RFC3339) |
-| `GET` · `PATCH` | `/pix-automatico/recorrencias/{id_rec}` | consulta · altera/cancela (J4) |
+| `GET` · `PATCH` | `/pix-automatico/recorrencias/{id_rec}` | consulta · altera/cancela (gestão) |
 | `POST` | `/pix-automatico/solicitacoes` | pede autorização no app do pagador (J1) |
 | `GET` · `PATCH` | `/pix-automatico/solicitacoes/{id_solic}` | consulta · revisa/cancela |
-| `POST` | `/pix-automatico/locations` | location do QR de adesão (J2) |
+| `POST` | `/pix-automatico/locations` | location do QR de adesão (J2, J3, J4) |
 | `GET` | `/pix-automatico/locations/{loc_id}` | payload do QR |
 | `DELETE` | `/pix-automatico/locations/{loc_id}/recorrencia` | desvincula (invalida o QR) |
-| `PUT` | `/pix-automatico/cobrancas/{txid}` | agenda a cobrança do ciclo (J3) |
+| `PUT` | `/pix-automatico/cobrancas/{txid}` | agenda a cobrança do ciclo (`cobr`) |
 | `GET` | `/pix-automatico/cobrancas` | lista do período |
 | `GET` · `PATCH` | `/pix-automatico/cobrancas/{txid}` | consulta · revisa/cancela |
 | `POST` | `/pix-automatico/cobrancas/{txid}/retentativa/{data}` | retentativa pós-vencimento |

@@ -19,9 +19,9 @@ uma página de bloqueio. Esta página separa as três coisas.
 
 | Banco | Capacidade no `GET /bancos` | Validado contra o banco | O que a evidência prova |
 |---|---|---|---|
-| **C6 (336)** | `pix_automatico` | ✅ **sim** — 14 casos em 2xx, Jornadas 1 a 4 | Integração ponta a ponta: `idRec` real, `locrec` com QR, `solicrec` chegando a `ENVIADA`, gestão e cancelamento |
+| **C6 (336)** | `pix_automatico` | ✅ **sim**, em parte — 15 casos em 2xx | Criação da recorrência, pedido de autorização (`solicrec` em `CRIADA`), criação de `locrec` com QR, `webhookrec`/`webhookcobr`, consulta e cancelamento da recorrência. **Não provados:** a autorização concluída pelo pagador (a `solicrec` não passou de `CRIADA`), a recorrência vinculada a uma jornada (voltou `ativacao.tipoJornada: AGUARDANDO_DEFINICAO`) e a cobrança do ciclo (`cobr`) |
 | **Sicoob (756)** | `pix_automatico` | ⚠️ **não** — o sandbox devolveu HTML de WAF | Nada. Veja *"o 201 que não era"* abaixo |
-| **Inter (077)** | `pix_automatico` | ⛔ **não perguntado** | O dialeto está pronto (mixin herdado), mas a superfície não consta no SDK oficial do banco — o caso entrou como ausente, não como falha |
+| **Inter (077)** | `pix_automatico` | ⛔ **não executado** | As 17 rotas do dialeto constam na spec OpenAPI publicada pelo banco ([inventário](../homologacao/evidencia-pix-automatico-inter.json)). O que barra a execução é o BACEN: só CNPJ com 6 meses ou mais de atividade cria recorrência |
 | **Itaú (341)** | *ausente* | — | O provider não herda o mixin: as rotas respondem **422** dizendo quem oferece |
 
 Evidência crua: [`docs/homologacao/evidencia-sandbox-c6.json`](../homologacao/evidencia-sandbox-c6.json)
@@ -76,7 +76,7 @@ corpo não é JSON tem veredito próprio, **`nao_provado`**, e nunca é somado a
 
 ## O 500 que virou 422
 
-Banco sem o mixin não tem o método. As quinze rotas de `/pix-automatico`
+Banco sem o mixin não tem o método. As rotas de `/pix-automatico` (eram quinze; hoje são dezesseis)
 chamavam `provider.criar_recorrencia(...)` direto, e o `AttributeError`
 resultante saía como **500** — o serviço se acusando de defeito interno onde há
 fronteira de capacidade do banco. Medido no Itaú:
@@ -90,9 +90,12 @@ Agora passam pelo `exige_capacidade`, como Bolepix e checkout já faziam:
 
 ```
 422 {"detail": "banco 'itau' não oferece Pix Automático; Pix Automático exige o
-     dialeto BACEN de recorrência, que este banco não expõe — use `banco=` um
-     destes: c6, inter, sicoob"}
+     dialeto BACEN de recorrência, implementado nestes bancos: c6, inter, sicoob"}
 ```
+
+A lista é de quem tem o dialeto **implementado**, não de quem foi validado contra
+o banco — a tabela do topo separa as duas coisas. Até 12/2026 a mensagem dizia
+"confirmado nestes bancos", o que só valia para o C6.
 
 A lista de quem oferece sai por introspecção das classes de provider — a mesma
 fonte do `GET /bancos`. Catálogo e rota discordarem é o defeito caro (o
@@ -122,9 +125,17 @@ recorrência) não é suporte parcial — sem `rec` não existe ciclo nenhum.
 
 - **Sicoob**: repetir fora do WAF, ou obter do banco a confirmação de que o
   sandbox expõe `rec`. Enquanto isso, a capacidade é declarada e não validada.
-- **Inter**: confirmar no portal se o banco expõe as rotas. A homologação de
-  agosto registrou o caso como ausente, com o motivo: *"não consta no SDK
-  oficial do Inter (inter-co/pj-sdk-java) … prometer antes de confirmar seria
-  vender o que não se sabe"*.
+- **Inter**: executar com um CNPJ que tenha 6 meses ou mais de atividade. As
+  rotas já foram conferidas na spec publicada pelo banco.
+- **Jornadas 2 a 4 no C6**: a homologação criou a `locrec` e a recorrência,
+  mas em chamadas separadas — nenhuma recorrência foi criada com `loc` nem com
+  `txid_ativacao`, que é o que liga o QR ao débito. Os casos seguem o roteiro
+  de homologação do próprio C6 (`scripts/homologacao_c6.py`), cujo quarto
+  grupo é a gestão da recorrência, e não a jornada 4 do BACEN.
+- **Cobrança do ciclo (`cobr`)**: nenhum banco a exercitou. A evidência do C6
+  cobre recorrência, autorização, QR, webhooks e gestão, mas não o agendamento
+  (`PUT /pix-automatico/cobrancas/{txid}`), a consulta nem a retentativa. O
+  roteiro (`scripts/validar_pix_automatico.py`, casos `PA_07` a `PA_09`) já os
+  chama; falta rodá-lo contra o sandbox.
 - **Itaú**: existe pelo Open Finance, não pela API de cobrança. Entrar por ali é
   decisão de escopo, não de implementação — veja [open-finance.md](open-finance.md).

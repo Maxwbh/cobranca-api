@@ -35,6 +35,7 @@ Documentação técnica da **Cobranca-API** — plataforma REST de cobrança ban
 | [api/troubleshooting.md](./api/troubleshooting.md) | Solução de problemas comuns |
 | [api/motivos-do-retorno.md](./api/motivos-do-retorno.md) | **Motivos do retorno** — por que o banco recusou: campo `motivos`, posição e tabela por banco, migração do BRCobrança |
 | [api/ofx-parsing.md](./api/ofx-parsing.md) | Guia detalhado do endpoint OFX |
+| [api/pix-automatico.md](./api/pix-automatico.md) | **Pix Automático** — as quatro jornadas, cobrança do ciclo, webhooks e como validar |
 | [api/pix.md](./api/pix.md) | Guia de PIX híbrido em boletos |
 | [api/encargos.md](./api/encargos.md) | **Multa, juros, desconto, IOF, abatimento** no CNAB — trio código/valor/data e matriz por banco |
 | [api/validacao-campos.md](./api/validacao-campos.md) | **Validação por banco** — tipos/tamanhos/formatos de agência, conta, convênio, carteira, nosso nº e especiais; contrato de erro em lista |

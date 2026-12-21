@@ -72,6 +72,15 @@ REGRAS: list[tuple[str, str, str]] = [
     (r"^Banco não registrado na engine: (?P<r>.+)$", r"Banco no registrado en la engine: \g<r>",
      "Banco não registrado na engine: 'xpto' (999)"),
     (r"^Banco não suportado: (?P<r>.+)$", r"Banco no soportado: \g<r>", "Banco não suportado: 'xpto'"),
+    # Capacidade ausente no Pix Automático. A forma geral ("banco 'x' não
+    # oferece Y; <alternativa>") caía no vocabulário de reserva e saía pela
+    # metade: "no oferece ... exige o dialeto ... nestes bancos".
+    (r"^banco '(?P<b>[^']+)' não oferece Pix Automático; Pix Automático exige o dialeto BACEN "
+     r"de recorrência, implementado nestes bancos: (?P<l>.+)$",
+     r"el banco '\g<b>' no ofrece Pix Automático; Pix Automático requiere el dialecto BACEN "
+     r"de recurrencia, implementado en estos bancos: \g<l>",
+     "banco 'itau' não oferece Pix Automático; Pix Automático exige o dialeto BACEN de "
+     "recorrência, implementado nestes bancos: c6, inter, sicoob"),
     # --- gateway: `hint` das rotas (texto literal; o guarda estático varre os routers) ---
     (r"^Corrija os erros de validação antes de gerar o boleto$",
      "Corrija los errores de validación antes de generar el boleto",
