@@ -26,6 +26,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 - **Pix Automático em banco que não o oferece**: o `422` dizia "confirmado nestes bancos: c6, inter, sicoob"; diz "implementado", porque contra o banco só o C6 foi validado. Em espanhol, a mensagem saía pela metade e agora sai inteira.
+- **`422` de capacidade em espanhol** (Bolepix, checkout, coleção e sumário de cobranças, conciliação, extrato): a mensagem saía meio em português ("no oferece … existem en el banco que os publica — hoje o Inter"). Agora sai inteira em espanhol.
 
 ## [3.0.1] - 2026-11-03
 
