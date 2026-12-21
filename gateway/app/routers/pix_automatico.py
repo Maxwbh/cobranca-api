@@ -139,14 +139,16 @@ def _creds_get(credentials, authorization, tenant_id, provider, banco=None):
 # não a uma lista escrita à mão, que envelheceria no primeiro provider novo.
 #
 # Herdar o mixin, porém, prova só que temos o DIALETO. Que o banco exponha
-# `rec`/`solicrec` é outra afirmação, e é do sandbox que ela vem: C6 (15 casos
-# em 4 jornadas) e Sicoob (`PA_01`) confirmados; o **Inter** não. Mandar o
-# integrador para um banco não confirmado é o mesmo defeito, com a agravante de
-# ser uma sugestão nossa.
+# `rec`/`solicrec` é outra afirmação, e é da evidência que ela vem: o C6 (15
+# casos em 2xx) é o único executado contra o banco. O Sicoob respondeu com a
+# página do WAF (não provado) e o Inter publica as rotas na spec, mas o BACEN
+# barra a execução para CNPJ com menos de 6 meses. Por isso a mensagem diz
+# "implementado", e não "confirmado": até 12/2026 dizia confirmado nos três.
+# Estado por banco: docs/development/pix-automatico.md.
 _COM_PIX_AUTOMATICO = sorted(
     b.value for b, klass in _REST_POR_BANCO.items()
     if disponivel(klass, "criar_recorrencia", b.value))
-_ALTERNATIVA = ("Pix Automático exige o dialeto BACEN de recorrência, confirmado "
+_ALTERNATIVA = ("Pix Automático exige o dialeto BACEN de recorrência, implementado "
                 f"nestes bancos: {', '.join(_COM_PIX_AUTOMATICO)}")
 
 
@@ -247,7 +249,7 @@ def revisar_recorrencia(id_rec: str, campos: dict, tenant_id: str = _TENANT,
                         credentials: str | None = _CREDS_HEADER,
                         authorization: str | None = _AUTH_HEADER,
                         vault: Vault = Depends(get_vault)) -> dict:
-    """Gestão (Jornada 4): alteração ou cancelamento (ex.: {"status": "CANCELADA"})."""
+    """Gestão da recorrência: alteração ou cancelamento (ex.: {"status": "CANCELADA"})."""
     _cap_antes("revisar_recorrencia", provider, banco)
     creds = _creds_get(credentials, authorization, tenant_id, provider, banco)
     p = _provider(tenant_id, provider, {}, vault, creds, banco=banco)

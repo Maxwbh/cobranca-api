@@ -9408,7 +9408,7 @@
           "pix-automatico"
         ],
         "summary": "Revisar Recurrencia",
-        "description": "Gestión (Jornada 4): modificación o cancelación (ej.: {\"status\": \"CANCELADA\"}).",
+        "description": "Gestión de la recurrencia: modificación o cancelación (ej.: {\"status\": \"CANCELADA\"}).",
         "operationId": "revisar_recorrencia_pix_automatico_recorrencias__id_rec__patch",
         "parameters": [
           {

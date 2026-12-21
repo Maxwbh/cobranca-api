@@ -30,7 +30,7 @@ integração.
 como a mesma coisa é o erro que esta validação existe para não repetir.
 
 Nada aqui é destrutivo: são os sandboxes dos próprios bancos, e a recorrência
-criada é cancelada no último caso (Jornada 4).
+criada é cancelada no último caso (gestão da recorrência).
 """
 from __future__ import annotations
 
@@ -244,11 +244,11 @@ def casos(api: Api, banco: str) -> list[tuple[str, str, callable]]:
         ("PA_04", "locrec — criar location de adesão", criar_loc),
         ("PA_05", "locrec — consultar", consultar_loc),
         ("PA_06", "solicrec — solicitar autorização (Jornada 1)", criar_solic),
-        ("PA_07", "cobr — agendar cobrança do ciclo (Jornada 3)", agendar_cobr),
+        ("PA_07", "cobr — agendar cobrança do ciclo", agendar_cobr),
         ("PA_08", "cobr — consultar", consultar_cobr),
         ("PA_09", "cobr — listar no período", listar_cobr),
         ("PA_10", "webhookrec + webhookcobr", webhooks),
-        ("PA_11", "rec — cancelar (Jornada 4)", cancelar_rec),
+        ("PA_11", "rec — cancelar (gestão da recorrência)", cancelar_rec),
     ]
 
 
