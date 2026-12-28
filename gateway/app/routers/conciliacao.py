@@ -22,7 +22,7 @@ router = APIRouter(prefix="/conciliacao", tags=["conciliacao"])
 _CREDS_HEADER = Header(
     default=None,
     alias="X-Bank-Credentials",
-    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
 )
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 

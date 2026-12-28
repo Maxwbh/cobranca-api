@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cobranca-API",
-    "description": "Serviço único de cobrança **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter** 077 · **Itaú** 341) **e 19 OFF** pela engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) embutida.\n\n**Quem chama decide tudo:** o caminho no `provider` (`on`/`off`) e o ambiente (`homologacao`/`producao`) na credencial — nenhuma variável do serviço troca um nem outro. O Itaú `on` é um esqueleto com contrato ainda não confirmado; o layout 341 pela engine é `provider=off`. `GET /bancos` diz os caminhos e os endereços de cada banco.\n\n**Dois eixos, dois campos:** `provider` é o **caminho** — `on` (API do banco) ou `off` (engine pyCobrança) — e `banco` é a **instituição** (`c6`, `sicoob`, `itau`, `banco_brasil`…). Trocar de caminho é trocar `provider`; o `banco` fica. O nome do banco no `provider` (`provider=c6`) segue aceito como **apelido legado** e sai na 4.0.0.\n\n**Nem todo banco faz tudo** — e isso é dado, não parágrafo: `GET /bancos` devolve as capacidades por **introspecção das classes de provider**, então não há como a lista envelhecer. Ele diz também o endereço do banco em cada ambiente (`enderecos`). Pedir ao banco algo que ele não oferece responde `422` dizendo **para onde ir**, nunca `500`.\n\n**Superfície offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sem banco online, gerada **nativamente** pela pyCobrança no próprio processo (sem sidecar) e sem autenticação — doc própria em [**Swagger Offline → `/api/docs`**](./offline.html) ([spec](./openapi-offline.yaml)).\n\n**Produto standalone** consumido por múltiplos sistemas; escopo por `tenant_id`. **Instalação em uma linha** — imagem pronta publicada a cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`. Documentação completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\n### Emissão em lote — qual caminho usar\n\n| Volume | Caminho | O que devolve |\n|---|---|---|\n| até **200** | `POST /api/boleto/multi` | **um PDF** com o lote (síncrono) |\n| até **200** | `POST /jobs/boletos` | **202 + `job_id`**: artefatos, estado e webhook |\n| acima de 200 | dividir em jobs de até 200 | ambos respondem **413** acima do teto |\n\n`LOTE_MAX_ITENS` e `JOB_MAX_ITENS` (default **200**) limitam os **dois** caminhos. O limite protege **memória** — o PDF do lote é montado em RAM —, não tempo: o custo por boleto é o mesmo lote a lote.\n\n**Referência medida** (HML, free tier, engine offline): ~**65 ms por boleto**, estável de 50 a 200 itens — 100 boletos ≈ 7 s, 200 ≈ 14 s. O job **não é mais rápido** (mesma engine, `BackgroundTasks` no mesmo processo): ele devolve em ~0,4 s em vez de segurar a conexão, e entrega estado consultável, artefatos com `sha256` e webhook de conclusão.\n\n**Push de eventos (saída, não é um path desta API):** ao receber o webhook do banco, o gateway envia o evento normalizado (`WebhookEvent`) por `POST` ao consumidor dono do tenant, assinado em `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. O destino é o que o **consumidor** inscreveu em `PUT /config/webhook-eventos` (com o token `bapi_` do tenant); sem inscrição, o evento não vai para ninguém. Não há destino global na configuração da API.\n\n**Respostas `dict` (passthrough):** rotas Pix/Pix Automático/extrato/conciliação devolvem o corpo do banco como veio (padrão BACEN/documentação do banco), sem re-tipagem — o contrato é o do banco; o gateway normaliza autenticação, multi-tenant e erros.\n\n### Como testar (serviço único)\n\n```bash\n# 1. As duas superfícies na mesma URL\ncurl {base}/health          # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline em PDF (sem credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode 'type=pdf' --data-urlencode 'data={...json do boleto...}' -o boleto.pdf\n\n# 3. Cobrança registrada (após POST /credenciais -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer bapi_...' \\\n  -H 'Content-Type: application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentação oficial dos bancos:** [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/) · [Pix BACEN](https://bacen.github.io/pix-api/) — guias de integração por banco (incl. catálogo de serviços): [repositório](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).",
+    "description": "Serviço único de cobrança **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter** 077 · **Itaú** 341) **e 19 OFF** pela engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) embutida.\n\n**Quem chama decide tudo:** o caminho no `provider` (`on`/`off`) e o ambiente (`homologacao`/`producao`) na credencial — nenhuma variável do serviço troca um nem outro. O Itaú `on` é um esqueleto com contrato ainda não confirmado; o layout 341 pela engine é `provider=off`. `GET /bancos` diz os caminhos e os endereços de cada banco; o passo a passo de cada ambiente está em [Produção e homologação](https://maxwbh.github.io/cobranca-api/api/producao-e-homologacao.html).\n\n**Dois eixos, dois campos:** `provider` é o **caminho** — `on` (API do banco) ou `off` (engine pyCobrança) — e `banco` é a **instituição** (`c6`, `sicoob`, `itau`, `banco_brasil`…). Trocar de caminho é trocar `provider`; o `banco` fica. O nome do banco no `provider` (`provider=c6`) segue aceito como **apelido legado** e sai na 4.0.0.\n\n**Nem todo banco faz tudo** — e isso é dado, não parágrafo: `GET /bancos` devolve as capacidades por **introspecção das classes de provider**, então não há como a lista envelhecer. Ele diz também o endereço do banco em cada ambiente (`enderecos`). Pedir ao banco algo que ele não oferece responde `422` dizendo **para onde ir**, nunca `500`.\n\n**Superfície offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sem banco online, gerada **nativamente** pela pyCobrança no próprio processo (sem sidecar) e sem autenticação — doc própria em [**Swagger Offline → `/api/docs`**](./offline.html) ([spec](./openapi-offline.yaml)).\n\n**Produto standalone** consumido por múltiplos sistemas; escopo por `tenant_id`. **Instalação em uma linha** — imagem pronta publicada a cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`. Documentação completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\n### Emissão em lote — qual caminho usar\n\n| Volume | Caminho | O que devolve |\n|---|---|---|\n| até **200** | `POST /api/boleto/multi` | **um PDF** com o lote (síncrono) |\n| até **200** | `POST /jobs/boletos` | **202 + `job_id`**: artefatos, estado e webhook |\n| acima de 200 | dividir em jobs de até 200 | ambos respondem **413** acima do teto |\n\n`LOTE_MAX_ITENS` e `JOB_MAX_ITENS` (default **200**) limitam os **dois** caminhos. O limite protege **memória** — o PDF do lote é montado em RAM —, não tempo: o custo por boleto é o mesmo lote a lote.\n\n**Referência medida** (HML, free tier, engine offline): ~**65 ms por boleto**, estável de 50 a 200 itens — 100 boletos ≈ 7 s, 200 ≈ 14 s. O job **não é mais rápido** (mesma engine, `BackgroundTasks` no mesmo processo): ele devolve em ~0,4 s em vez de segurar a conexão, e entrega estado consultável, artefatos com `sha256` e webhook de conclusão.\n\n**Push de eventos (saída, não é um path desta API):** ao receber o webhook do banco, o gateway envia o evento normalizado (`WebhookEvent`) por `POST` ao consumidor dono do tenant, assinado em `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. O destino é o que o **consumidor** inscreveu em `PUT /config/webhook-eventos` (com o token `bapi_` do tenant); sem inscrição, o evento não vai para ninguém. Não há destino global na configuração da API.\n\n**Respostas `dict` (passthrough):** rotas Pix/Pix Automático/extrato/conciliação devolvem o corpo do banco como veio (padrão BACEN/documentação do banco), sem re-tipagem — o contrato é o do banco; o gateway normaliza autenticação, multi-tenant e erros.\n\n### Como testar (serviço único)\n\n```bash\n# 1. As duas superfícies na mesma URL\ncurl {base}/health          # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline em PDF (sem credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode 'type=pdf' --data-urlencode 'data={...json do boleto...}' -o boleto.pdf\n\n# 3. Cobrança registrada (após POST /credenciais -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer bapi_...' \\\n  -H 'Content-Type: application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentação oficial dos bancos:** [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/) · [Pix BACEN](https://bacen.github.io/pix-api/) — guias de integração por banco (incl. catálogo de serviços): [repositório](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).",
     "contact": {
       "name": "Maxwell da Silva Oliveira — M&S do Brasil",
       "url": "https://msbrasil.inf.br/",
@@ -198,7 +198,7 @@
           "credenciais"
         ],
         "summary": "Cadastrar",
-        "description": "Armazena as credenciais cifradas (chave derivada do token) e devolve o token.\n\nO token é exibido UMA única vez — o servidor não consegue recuperá-lo nem\ndecifrar as credenciais sem ele. Use-o nas demais rotas via\n`Authorization: Bearer bapi_...`.",
+        "description": "Armazena as credenciais cifradas (chave derivada do token) e devolve o token.\n\nO token é exibido UMA única vez — o servidor não consegue recuperá-lo nem\ndecifrar as credenciais sem ele. Use-o nas demais rotas via\n`Authorization: Bearer bapi_...`.\n\n**`ambiente`** (`homologacao` | `producao`) diz para onde todas as chamadas\ncom este token vão; sem ele, homologação. Homologação e produção ao mesmo\ntempo são dois cadastros, dois tokens. A API recusa com `422`, antes de\nqualquer ida ao banco: ambiente desconhecido, o Itaú sem `producao` (não há\nsandbox dele) e certificado cujo host no CN é do outro ambiente.",
         "operationId": "cadastrar_credenciais_post",
         "requestBody": {
           "required": true,
@@ -206,6 +206,40 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CredencialIn"
+              },
+              "examples": {
+                "homologacao": {
+                  "summary": "Homologação (sandbox) — o padrão",
+                  "description": "Sem `ambiente`, vale homologação; informá-lo deixa a intenção escrita.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "on",
+                    "banco": "c6",
+                    "ambiente": "homologacao",
+                    "credentials": {
+                      "client_id": "seu-client-id",
+                      "client_secret": "seu-client-secret",
+                      "cert_pem": "<certificado do sandbox>",
+                      "key_pem": "<chave>"
+                    }
+                  }
+                },
+                "producao": {
+                  "summary": "Produção",
+                  "description": "Outra credencial, outro token: as chamadas com ele vão à produção do banco.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "on",
+                    "banco": "c6",
+                    "ambiente": "producao",
+                    "credentials": {
+                      "client_id": "seu-client-id",
+                      "client_secret": "seu-client-secret",
+                      "cert_pem": "<certificado de produção>",
+                      "key_pem": "<chave>"
+                    }
+                  }
+                }
               }
             }
           }
@@ -222,11 +256,43 @@
             }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Dados recusados — entre eles, as recusas de ambiente abaixo.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                "examples": {
+                  "itau_sem_producao": {
+                    "summary": "Itaú sem ambiente=producao",
+                    "value": {
+                      "detail": "o banco 'itau' não tem sandbox conhecido e a credencial é de homologação: a chamada iria para a produção. Para produção, use uma credencial com ambiente=producao"
+                    }
+                  },
+                  "ambiente_invalido": {
+                    "summary": "Ambiente desconhecido",
+                    "value": {
+                      "detail": [
+                        {
+                          "type": "value_error",
+                          "loc": [
+                            "body",
+                            "ambiente"
+                          ],
+                          "msg": "Value error, ambiente 'staging' inválido: use 'homologacao' ou 'producao' (sem ambiente, vale homologação)"
+                        }
+                      ]
+                    }
+                  },
+                  "ambiente_divergente": {
+                    "summary": "Ambiente no campo e dentro de credentials, diferentes",
+                    "value": {
+                      "detail": "ambiente 'producao' no campo e 'homologacao' dentro de credentials: informe um só"
+                    }
+                  },
+                  "certificado_do_outro_ambiente": {
+                    "summary": "Certificado de produção numa credencial de homologação",
+                    "value": {
+                      "detail": "o certificado é de 'baas-api.c6bank.info', mas a credencial é de homologacao (https://baas-api-sandbox.c6bank.info): cadastre com o ambiente do certificado, ou o certificado do ambiente pedido"
+                    }
+                  }
                 }
               }
             }
@@ -608,10 +674,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -849,10 +915,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -1102,10 +1168,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -1345,10 +1411,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -3629,10 +3695,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -3858,10 +3924,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -4068,10 +4134,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -4287,10 +4353,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -4516,10 +4582,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -4745,10 +4811,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -5277,10 +5343,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -5497,10 +5563,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -5713,10 +5779,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -6095,10 +6161,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -6307,10 +6373,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -6521,10 +6587,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -6903,10 +6969,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -7109,10 +7175,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -7365,10 +7431,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -7621,10 +7687,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -7869,10 +7935,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -8335,10 +8401,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -8683,10 +8749,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas.",
+              "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas."
+            "description": "Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -9060,10 +9126,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -9286,10 +9352,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -9494,10 +9560,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -9884,10 +9950,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -10092,10 +10158,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -10323,10 +10389,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -10533,10 +10599,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -10743,10 +10809,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -11122,10 +11188,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -11336,10 +11402,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -11595,10 +11661,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -11826,10 +11892,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -12027,10 +12093,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -12416,10 +12482,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -12627,10 +12693,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -12992,10 +13058,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -13206,10 +13272,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Credenciais do banco (JSON base64) — só memória.",
+              "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
               "title": "X-Bank-Credentials"
             },
-            "description": "Credenciais do banco (JSON base64) — só memória."
+            "description": "Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação."
           },
           {
             "name": "authorization",
@@ -15244,7 +15310,7 @@
               }
             ],
             "title": "Credentials",
-            "description": "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, pfx_base64, pfx_password). Usadas só em memória, nunca persistidas. Se omitidas, caem no cofre do servidor (VAULT__*)."
+            "description": "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, pfx_base64, pfx_password). Usadas só em memória, nunca persistidas. Se omitidas, caem no cofre do servidor (VAULT__*). Produção: `\"ambiente\": \"producao\"` aqui dentro; sem ele, homologação."
           }
         },
         "type": "object",
@@ -15579,7 +15645,7 @@
               }
             ],
             "title": "Ambiente",
-            "description": "`homologacao` ou `producao`: **quem chama decide** para onde as chamadas com este token vão. Sem o campo, homologação — os bancos são chamados no sandbox, e o Itaú, que não tem sandbox conhecido, é recusado com `422`. Gravado cifrado junto das credenciais. Certificado de um ambiente cadastrado no outro é recusado com `422`.",
+            "description": "`homologacao` ou `producao`: **quem chama decide** para onde as chamadas com este token vão. Sem o campo, homologação — os bancos são chamados no sandbox, e o Itaú, que não tem sandbox conhecido, é recusado com `422` já aqui. Aceita também `hml`/`sandbox` e `prd`/`prod`/`production`; outro valor é `422`. Gravado cifrado junto das credenciais. Certificado de um ambiente cadastrado no outro é recusado com `422`. Homologação e produção ao mesmo tempo: um cadastro, e um token, por ambiente.",
             "examples": [
               "producao"
             ]
@@ -16054,7 +16120,7 @@
               }
             ],
             "title": "Credentials",
-            "description": "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, pfx_base64, pfx_password). Só em memória; fallback: cofre VAULT__*."
+            "description": "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, pfx_base64, pfx_password). Só em memória; fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` aqui dentro; sem ele, homologação."
           }
         },
         "type": "object",

@@ -168,3 +168,33 @@ def test_erro_de_ambiente_sai_inteiro_em_espanhol(client, pedido, parametros):
     detalhe = r.json()["detail"]
     for palavra in ("não", "credencial é", "homologação", "chamada", "produção"):
         assert palavra not in detalhe, detalhe
+
+
+def test_os_exemplos_do_swagger_do_cadastro_sao_o_que_a_api_responde(client):
+    """Os 422 publicados no Swagger do `POST /credenciais` são texto real: um
+    exemplo que diverge da resposta ensina a tratar um erro que não vem."""
+    from app.routers.credenciais import _EXEMPLOS_CADASTRO, _RECUSAS_DE_AMBIENTE
+    from tests.test_certificado import CN_PRODUCAO, _par
+
+    for exemplo in _EXEMPLOS_CADASTRO.values():
+        assert client.post("/credenciais", json=exemplo["value"]).status_code == 201
+    cert, chave = _par(CN_PRODUCAO)
+    base = {"tenant_id": "t", "provider": "on", "banco": "c6"}
+    pedidos = {
+        "itau_sem_producao": {**base, "banco": "itau", "credentials": {"client_id": "a"}},
+        "ambiente_invalido": {**base, "ambiente": "staging", "credentials": {"client_id": "a"}},
+        "ambiente_divergente": {**base, "ambiente": "producao",
+                                "credentials": {"client_id": "a", "ambiente": "homologacao"}},
+        "certificado_do_outro_ambiente": {**base, "credentials": {
+            "client_id": "a", "client_secret": "b", "cert_pem": cert, "key_pem": chave}},
+    }
+    assert set(pedidos) == set(_RECUSAS_DE_AMBIENTE)
+    for nome, corpo in pedidos.items():
+        r = client.post("/credenciais", json=corpo)
+        assert r.status_code == 422, (nome, r.text)
+        esperado = _RECUSAS_DE_AMBIENTE[nome]["value"]["detail"]
+        obtido = r.json()["detail"]
+        if isinstance(esperado, str):
+            assert obtido == esperado, nome
+        else:
+            assert obtido[0]["msg"] == esperado[0]["msg"], nome
