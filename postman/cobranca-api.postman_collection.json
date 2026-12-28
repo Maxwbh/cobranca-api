@@ -107,6 +107,11 @@
       "key": "cnpj_alfanumerico",
       "value": "BRPPH4JW000140",
       "type": "string"
+    },
+    {
+      "key": "eventos_url",
+      "value": "https://example.com/cobranca-api/eventos",
+      "type": "string"
     }
   ],
   "item": [
@@ -5859,6 +5864,223 @@
                   "} else {",
                   "  statusEsperado([200, 422]);",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BC-102 · Inscrever destino dos eventos do tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/config/webhook-eventos?tenant_id={{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "config",
+                "webhook-eventos"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "{{tenant_id}}"
+                }
+              ]
+            },
+            "description": "Para onde a API manda os eventos deste tenant. `eventos_url` precisa ser https e pública.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{eventos_url}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('cob_utils'));  // utils portáveis (newman isola escopos)",
+                  "// Autentica com o token bapi_ do tenant (auth da coleção). 201 na criação,",
+                  "// com o segredo inteiro; 200 se a inscrição já existia (segredo mascarado).",
+                  "statusEsperado([200, 201]);",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('segredo whsec_ inteiro na criação', () => pm.expect(pm.response.json().secret).to.match(/^whsec_.{20,}/));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BC-103 · Consultar inscrição de eventos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/config/webhook-eventos?tenant_id={{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "config",
+                "webhook-eventos"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "{{tenant_id}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('cob_utils'));  // utils portáveis (newman isola escopos)",
+                  "pm.test('200 + segredo mascarado', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().secret).to.match(/…$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BC-104 · Rotacionar segredo dos eventos",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/config/webhook-eventos/segredo?tenant_id={{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "config",
+                "webhook-eventos",
+                "segredo"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "{{tenant_id}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('cob_utils'));  // utils portáveis (newman isola escopos)",
+                  "pm.test('200 + segredo novo inteiro', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().secret).to.match(/^whsec_.{20,}/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BC-105 · Testar entrega (ping assinado)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/config/webhook-eventos/teste?tenant_id={{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "config",
+                "webhook-eventos",
+                "teste"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "{{tenant_id}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('cob_utils'));  // utils portáveis (newman isola escopos)",
+                  "// Não afirma que o destino aceitou: depende do sistema do outro lado.",
+                  "// Afirma que a API tentou e disse o que aconteceu.",
+                  "pm.test('200 + resultado da entrega', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.property('entregue');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BC-106 · Remover inscrição de eventos",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/config/webhook-eventos?tenant_id={{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "config",
+                "webhook-eventos"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "{{tenant_id}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('cob_utils'));  // utils portáveis (newman isola escopos)",
+                  "pm.test('204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
