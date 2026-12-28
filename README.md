@@ -390,9 +390,10 @@ Se você precisa **gerar boletos**, **processar arquivos CNAB** ou **conciliar p
 | `/checkout` | POST/GET/DELETE | **Link de pagamento com cartão** (crédito/débito, parcelado, Pix no mesmo link) — C6 |
 | `/extrato` · `/conciliacao/*` | GET | Extrato PJ e recebíveis/transações (Pix recebido, recebíveis de cartão) |
 | `/config/webhook-banco` · `/config/webhook-pix` | POST/GET/PUT/DELETE | Cadastro da URL de notificação no banco |
+| **`/config/webhook-eventos`** | PUT/GET/DELETE · POST `/segredo` · POST `/teste` | **Para onde vão os eventos do tenant:** o seu sistema inscreve a URL dele, com o token `bapi_` do tenant, e recebe o segredo do HMAC (`whsec_`). Sem inscrição, nenhum evento sai |
 | **`/jobs/boletos`** | POST/GET | Lote assíncrono: 202 + `job_id`, itens, artefatos (`sha256`, zip) |
 | **`/jobs/cnab/remessas`** | POST/GET | Remessa em lote com **sublotes determinísticos** (1 arquivo por banco/carteira) |
-| `/webhooks/{banco}` | POST | Entrada de notificações do banco → push assinado (HMAC) ao consumidor |
+| `/webhooks/{banco}/{tenant_id}` | POST | Entrada de notificações do banco → push assinado (HMAC) à URL que o tenant inscreveu. Sem tenant na rota (`/webhooks/{banco}`), o evento é normalizado e não vai para ninguém |
 | `/api/render/carne` | POST | Corpo JSON → carnê 3-vias A4 em PDF base64 |
 | `/api/render/fatura` | POST | Corpo JSON → fatura (itens/blocos) + boleto em PDF base64 |
 | `/api/render/remessa` | POST | Corpo JSON → conteúdo CNAB |
@@ -616,7 +617,7 @@ uvicorn app.main:app --reload --port 8000
 | Projeto | O que é |
 |---|---|
 | **[PyCobrança](https://github.com/Maxwbh/pyCobranca)** | A **engine** desta plataforma — boletos, CNAB, PIX e PDF em Python puro. Use direto se sua app é Python. |
-| **[coleção Postman](./postman/README.md)** | 146 requests com IDs de rastreabilidade — smoke (<5 min) e regressão completa. |
+| **[coleção Postman](./postman/README.md)** | 151 requests com IDs de rastreabilidade — smoke (<5 min) e regressão completa. |
 | **[exemplos Oracle](./examples/oracle/)** | Pacote PL/SQL `COBRANCA_API` + ACL/wallet — boleto, CNAB, lote e **link de cartão** de dentro do banco. |
 | **[exemplos APEX](./examples/apex/)** | Páginas de emissão, de lote com progresso e de **checkout com cartão** — download de PDF, zip e webhook em ORDS. |
 | **[exemplos Python](./examples/python/)** | Scripts executáveis que chamam a API por HTTP (boleto, remessa, lote). |

@@ -36,10 +36,11 @@ textos:
     \ em ~0,4 s em vez de segurar a conexão, e entrega estado consultável, artefatos com `sha256` e webhook\
     \ de conclusão.\n\n**Push de eventos (saída, não é um path desta API):** ao receber o webhook do banco,\
     \ o gateway envia o evento normalizado (`WebhookEvent`) por `POST` ao consumidor dono do tenant, assinado\
-    \ em `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. Destino por tenant via `SUB__<tenant>__URL/SECRET`,\
-    \ com fallback global `EVENT_WEBHOOK_URL/SECRET`.\n\n**Respostas `dict` (passthrough):** rotas Pix/Pix\
-    \ Automático/extrato/conciliação devolvem o corpo do banco como veio (padrão BACEN/documentação do\
-    \ banco), sem re-tipagem — o contrato é o do banco; o gateway normaliza autenticação, multi-tenant\
+    \ em `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. O destino é o que o **consumidor** inscreveu\
+    \ em `PUT /config/webhook-eventos` (com o token `bapi_` do tenant); sem inscrição, o evento não vai\
+    \ para ninguém. Não há destino global na configuração da API.\n\n**Respostas `dict` (passthrough):**\
+    \ rotas Pix/Pix Automático/extrato/conciliação devolvem o corpo do banco como veio (padrão BACEN/documentação\
+    \ do banco), sem re-tipagem — o contrato é o do banco; o gateway normaliza autenticação, multi-tenant\
     \ e erros.\n\n### Como testar (serviço único)\n\n```bash\n# 1. As duas superfícies na mesma URL\n\
     curl {base}/health          # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\
     \n# 2. Boleto offline em PDF (sem credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil'\
@@ -78,18 +79,19 @@ textos:
     \ devuelve en ~0,4 s en vez de retener la conexión, y entrega estado consultable, artefactos con `sha256`\
     \ y webhook de conclusión.\n\n**Push de eventos (salida, no es un path de esta API):** al recibir\
     \ el webhook del banco, el gateway envía el evento normalizado (`WebhookEvent`) por `POST` al consumidor\
-    \ dueño del tenant, firmado en `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. Destino por\
-    \ tenant vía `SUB__<tenant>__URL/SECRET`, con fallback global `EVENT_WEBHOOK_URL/SECRET`.\n\n**Respuestas\
-    \ `dict` (passthrough):** las rutas Pix/Pix Automático/extracto/conciliación devuelven el cuerpo del\
-    \ banco tal como vino (estándar BACEN/documentación del banco), sin re-tipado — el contrato es el\
-    \ del banco; el gateway normaliza autenticación, multi-tenant y errores.\n\n### Cómo probar (servicio\
-    \ único)\n\n```bash\n# 1. Las dos superficies en la misma URL\ncurl {base}/health          # gateway\n\
-    curl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline en PDF (sin credencial)\n\
-    curl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode 'type=pdf' --data-urlencode\
-    \ 'data={...json del boleto...}' -o boleto.pdf\n\n# 3. Cobranza registrada (tras POST /credenciais\
-    \ -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer bapi_...' \\\n  -H 'Content-Type:\
-    \ application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentación oficial de los bancos:**\
-    \ [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/)\
+    \ dueño del tenant, firmado en `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. El destino es\
+    \ el que el **consumidor** inscribió en `PUT /config/webhook-eventos` (con el token `bapi_` del tenant);\
+    \ sin inscripción, el evento no va a nadie. No hay destino global en la configuración de la API.\n\
+    \n**Respuestas `dict` (passthrough):** las rutas Pix/Pix Automático/extracto/conciliación devuelven\
+    \ el cuerpo del banco tal como vino (estándar BACEN/documentación del banco), sin re-tipado — el contrato\
+    \ es el del banco; el gateway normaliza autenticación, multi-tenant y errores.\n\n### Cómo probar\
+    \ (servicio único)\n\n```bash\n# 1. Las dos superficies en la misma URL\ncurl {base}/health      \
+    \    # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline en\
+    \ PDF (sin credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode\
+    \ 'type=pdf' --data-urlencode 'data={...json del boleto...}' -o boleto.pdf\n\n# 3. Cobranza registrada\
+    \ (tras POST /credenciais -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer\
+    \ bapi_...' \\\n  -H 'Content-Type: application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentación\
+    \ oficial de los bancos:** [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/)\
     \ · [Pix BACEN](https://bacen.github.io/pix-api/) — guías de integración por banco (incl. catálogo\
     \ de servicios): [repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development)."
 - pt: Catálogo de bancos desta instalação
@@ -916,22 +918,6 @@ textos:
   es: Elimina el webhook BACEN de la clave Pix.
 - pt: Receber
   es: Recibir
-- pt: 'Webhook global (consumidor único / destino default).
-
-
-    Exige `WEBHOOK_TOKEN__<BANCO>` (ou o opt-out explícito). **Sem tenant na
-
-    rota não há confirmação no banco** — o cofre é por tenant; prefira a rota
-
-    com tenant se o status precisa ser verificado.'
-  es: 'Webhook global (consumidor único / destino default).
-
-
-    Exige `WEBHOOK_TOKEN__<BANCO>` (o el opt-out explícito). **Sin tenant en la
-
-    ruta no hay confirmación en el banco** — la bóveda es por tenant; prefiera la
-
-    ruta con tenant si el status necesita verificarse.'
 - pt: 'Banco que está notificando — é o slug usado na URL cadastrada nele (`c6`, `sicoob`, `inter`), **em
     minúsculas**. Define qual `WEBHOOK_TOKEN__<BANCO>` valida a chamada. Slug fora da lista é `422`, e
     não `200`: 200 faria o banco parar de reentregar um evento que ninguém processou. Não confundir com
@@ -1627,13 +1613,15 @@ textos:
   es: 'Extracto de la cuenta empresa (C6 /v1/statement; Sicoob cuenta corriente v4 — mensual; Inter /banking/v2/extrato).
     Docs oficiales: [C6 Extrato](https://developers.c6bank.com.br/apis/statement) · [Sicoob](https://developers.sicoob.com.br/portal/)
     · [Inter](https://developers.bancointer.com.br/).'
-- pt: 'Configurações NO banco: URL de webhook (boleto e Pix por chave). Cadastro de webhook de boleto
-    no **C6** e no **Inter**; o Sicoob não expõe a rota (responde `422`). O de Pix por chave é BACEN,
-    igual em todos. Docs oficiais: [C6 Notificações](https://developers.c6bank.com.br/apis/notifications)
+- pt: 'Para onde vão os eventos: `/config/webhook-eventos` é a inscrição do **seu** sistema nos eventos
+    do tenant (URL + segredo do HMAC, gerado aqui). Configurações NO banco: URL de webhook (boleto e Pix
+    por chave). Cadastro de webhook de boleto no **C6** e no **Inter**; o Sicoob não expõe a rota (responde
+    `422`). O de Pix por chave é BACEN, igual em todos. Docs oficiais: [C6 Notificações](https://developers.c6bank.com.br/apis/notifications)
     · [Inter](https://developers.bancointer.com.br/) · [webhook Pix BACEN](https://bacen.github.io/pix-api/).'
-  es: 'Configuraciones EN el banco: URL de webhook (boleto y Pix por clave). Registro de webhook de boleto
-    en **C6** y en **Inter**; Sicoob no expone la ruta (responde `422`). El de Pix por clave es BACEN,
-    igual en todos. Docs oficiales: [C6 Notificações](https://developers.c6bank.com.br/apis/notifications)
+  es: 'Adónde van los eventos: `/config/webhook-eventos` es la inscripción de **su** sistema en los eventos
+    del tenant (URL + secreto del HMAC, generado aquí). Configuraciones EN el banco: URL de webhook (boleto
+    y Pix por clave). Registro de webhook de boleto en **C6** y en **Inter**; Sicoob no expone la ruta
+    (responde `422`). El de Pix por clave es BACEN, igual en todos. Docs oficiales: [C6 Notificações](https://developers.c6bank.com.br/apis/notifications)
     · [Inter](https://developers.bancointer.com.br/) · [webhook Pix BACEN](https://bacen.github.io/pix-api/).'
 - pt: 'Processamento em **lote assíncrono**: `202 Accepted` + `job_id`, itens rastreáveis e estado persistido.
     A falha de um item não cancela o job (`partially_completed`). Idempotência por `Idempotency-Key`.
@@ -4622,3 +4610,88 @@ textos:
     ocurrencia `51` en adelante. **CrediSIS** no tiene el campo.
 
     '
+- pt: Inscrever
+  es: Inscribir
+- pt: Rotacionar
+  es: Rotar
+- pt: Testar
+  es: Probar
+- pt: 'Diz para onde vão os eventos deste tenant.
+
+
+    **Criação (`201`)**: a API gera o segredo do HMAC e o devolve **inteiro, uma
+
+    vez só**. **Troca de URL (`200`)**: o segredo continua o mesmo e volta
+
+    mascarado — para trocá-lo, use `POST /config/webhook-eventos/segredo`.
+
+
+    Sem inscrição, os eventos do tenant não vão para ninguém.'
+  es: 'Indica adónde van los eventos de este tenant.
+
+
+    **Creación (`201`)**: la API genera el secreto del HMAC y lo devuelve **entero, una sola vez**. **Cambio
+    de URL (`200`)**: el secreto sigue siendo el mismo y vuelve enmascarado — para cambiarlo, use `POST
+    /config/webhook-eventos/segredo`.
+
+
+    Sin inscripción, los eventos del tenant no van a nadie.'
+- pt: Bearer bapi_... — um token do `POST /credenciais` deste tenant (de qualquer banco)
+  es: Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)
+- pt: Inscrição criada — o `secret` vem inteiro, só agora
+  es: Inscripción creada — el `secret` viene entero, solo ahora
+- pt: A inscrição do tenant, com o segredo **mascarado**.
+  es: La inscripción del tenant, con el secreto **enmascarado**.
+- pt: 'Remove a inscrição: os eventos do tenant deixam de sair.'
+  es: 'Elimina la inscripción: los eventos del tenant dejan de salir.'
+- pt: 'Gera um segredo novo e o devolve **inteiro, uma vez só**. O anterior
+
+    deixa de valer na hora: troque no seu sistema antes do próximo evento.'
+  es: 'Genera un secreto nuevo y lo devuelve **entero, una sola vez**. El anterior deja de valer en el
+    acto: cámbielo en su sistema antes del próximo evento.'
+- pt: 'Manda um evento `ping` assinado para a URL inscrita, agora, e diz o que
+
+    o seu sistema respondeu. Serve para validar o HMAC antes do primeiro evento
+
+    de verdade. Não entra na fila de reentrega.'
+  es: Envía ahora un evento `ping` firmado a la URL inscrita y dice qué respondió su sistema. Sirve para
+    validar el HMAC antes del primer evento real. No entra en la cola de reentrega.
+- pt: 'Webhook sem tenant na rota: o evento é normalizado e devolvido, mas
+
+    **não é repassado a ninguém** — o destino é por tenant
+
+    (`/config/webhook-eventos`), e aqui não há tenant.
+
+
+    Exige `WEBHOOK_TOKEN__<BANCO>` (ou o opt-out explícito). Também **não há
+
+    confirmação no banco** — o cofre é por tenant. Cadastre no banco a rota
+
+    com tenant: `/webhooks/{banco}/{tenant_id}`.'
+  es: 'Webhook sin tenant en la ruta: el evento se normaliza y se devuelve, pero **no se reenvía a nadie**
+    — el destino es por tenant (`/config/webhook-eventos`), y aquí no hay tenant.
+
+
+    Exige `WEBHOOK_TOKEN__<BANCO>` (o el opt-out explícito). Tampoco **hay confirmación en el banco**
+    — la bóveda es por tenant. Registre en el banco la ruta con tenant: `/webhooks/{banco}/{tenant_id}`.'
+- pt: 'URL **pública e https** do seu sistema que receberá os eventos, por `POST` assinado em `X-Signature:
+    sha256=<hmac_sha256(secret, corpo)>`'
+  es: 'URL **pública y https** de su sistema que recibirá los eventos, por `POST` firmado en `X-Signature:
+    sha256=<hmac_sha256(secret, cuerpo)>`'
+- pt: 'Para onde a API manda os eventos deste tenant (liquidação, baixa,
+
+    conclusão de job). É o consumidor quem diz — a API não guarda destino de
+
+    consumidor nenhum na própria configuração.'
+  es: Adónde la API envía los eventos de este tenant (liquidación, baja, conclusión de job). Lo dice el
+    consumidor — la API no guarda el destino de ningún consumidor en su propia configuración.
+- pt: 'Segredo do HMAC. **Inteiro só na criação e na rotação** — nas demais respostas vem mascarado (`whsec_AbCd…`).
+    Guarde-o: a API não o mostra de novo.'
+  es: 'Secreto del HMAC. **Entero solo en la creación y en la rotación** — en las demás respuestas viene
+    enmascarado (`whsec_AbCd…`). Guárdelo: la API no lo vuelve a mostrar.'
+- pt: O seu sistema respondeu 2xx
+  es: Su sistema respondió 2xx
+- pt: Status que o seu sistema respondeu
+  es: Status que respondió su sistema
+- pt: Por que não chegou, quando não chegou
+  es: Por qué no llegó, cuando no llegó

@@ -87,7 +87,7 @@ O que separa isto de um POST comum:
 
 O timer resolve enquanto a tela está aberta. Para o pagador que paga o link três
 horas depois, o caminho é o webhook: cadastre com `service: CHECKOUT` em
-`POST /config/webhook-banco` e aponte `SUB__<tenant>__URL` para um handler ORDS.
+`POST /config/webhook-banco` e inscreva um handler ORDS em `PUT /config/webhook-eventos`.
 A seção 6 do arquivo traz o handler, e o essencial dele é:
 
 - **valide o `X-Signature` antes de olhar o corpo** — sem isso, quem descobrir a

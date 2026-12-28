@@ -7,9 +7,10 @@
 #   header  X-Signature: sha256=<hex(hmac_sha256(secret, raw_body))>
 #   body    JSON compacto (separators sem espaço), UTF-8
 #
-# Destino: por padrão um webhook global (EVENT_WEBHOOK_URL / EVENT_WEBHOOK_SECRET),
-# mas forward_event aceita override por chamada — base para callback por tenant
-# (multi-consumidor) quando o mapeamento webhook->tenant estiver pronto.
+# Destino: sempre o que o chamador passa — a inscrição do consumidor do tenant
+# (`core/subscriptions.resolve_callback`). Não há destino global: até 12/2026
+# `EVENT_WEBHOOK_URL/SECRET` recebia os eventos de qualquer tenant sem destino
+# próprio, e a API dependia da configuração de um consumidor.
 #
 # ENTREGA: a primeira tentativa é inline (o caso comum entrega e acaba aqui). Se
 # ela falhar, o evento vai para o outbox e o drenador re-tenta com backoff —
@@ -20,7 +21,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 from typing import Any
 
 import httpx
@@ -51,19 +51,17 @@ def forward_event(event: dict[str, Any], *, url: str | None = None,
                   secret: str | None = None) -> bool:
     """Encaminha o evento ao consumidor downstream. True se entregue de primeira.
 
-    `url`/`secret` permitem override por chamada (ex.: callback por tenant),
-    caindo no global EVENT_WEBHOOK_URL / EVENT_WEBHOOK_SECRET. No-op (False) se
-    não houver destino.
+    `url`/`secret` são a inscrição do consumidor do tenant. Sem `url`, no-op
+    (False): não há destino global para onde cair.
 
     **False não significa mais evento perdido**: quando há destino e a entrega
     falha, o evento fica no outbox para re-tentativa. Use `pendente_de_entrega`
     no retorno de `/webhooks` para distinguir "ninguém quis" de "vai de novo".
     """
-    url = url or os.environ.get("EVENT_WEBHOOK_URL", "")
     if not url:
         return False
 
-    secret = secret if secret is not None else os.environ.get("EVENT_WEBHOOK_SECRET", "")
+    secret = secret or ""
     body = outbox.evento_para_corpo(event)
 
     try:

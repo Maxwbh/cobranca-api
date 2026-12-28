@@ -47,7 +47,7 @@ app/
   registry.py             # roteia provider + resolve credencial no cofre
   core/
     vault.py              # cofre de credenciais por tenant (stateful) — INTERFACE
-    subscriptions.py      # registro de assinantes (callback por tenant) — multi-sistema
+    subscriptions.py      # inscrição de eventos por tenant (/config/webhook-eventos)
     forwarder.py          # push assinado (HMAC) do evento ao consumidor
     credential_store.py   # store dos tokens bapi_ (Postgres/Supabase ou SQLite; zero-knowledge)
   clients/
@@ -154,14 +154,17 @@ mesmo contrato (`/cobranca`, `/carne`) e recebe os eventos de pagamento por **pu
 assinado** (HMAC). Nenhum consumidor é especial — nada no código é específico
 de um sistema.
 
-**Multi-sistema (implementado):** cada tenant pertence a um consumidor, que
-registra um callback próprio (`subscriptions.resolve_callback`). O banco aponta o
-webhook de cada conta para `/webhooks/{banco}/{tenant_id}` e o evento é empurrado
-**só ao sistema dono** daquele tenant. Sem tenant na rota, cai no destino global.
+**Multi-sistema (implementado):** cada tenant pertence a um consumidor, que se
+inscreve pela própria API em `PUT /config/webhook-eventos`, com o token `bapi_`
+daquele tenant. O banco aponta o webhook de cada conta para
+`/webhooks/{banco}/{tenant_id}` e o evento é empurrado **só ao sistema dono**
+daquele tenant. Não há destino global: tenant sem inscrição, ou webhook sem
+tenant na rota, não entrega evento a ninguém.
 
 ```
-sistemaA → SUB__sistemaA__URL (Sistema 1)
-sistemaB → SUB__sistemaB__URL (Sistema 2)   # eventos roteados por tenant
+sistemaA → inscrição de eventos do sistemaA (Sistema 1)
+sistemaB → inscrição de eventos do sistemaB (Sistema 2)   # cada consumidor se inscreve
+                                                          # em PUT /config/webhook-eventos
 ```
 
 ## Fallback — o caminho `on` só vale com a flag do banco ligada
@@ -222,10 +225,6 @@ Medido com `provider=on` e a flag ausente, para os quatro bancos:
 | `SICOOB_REGISTERED_READY` | `true` usa a cobrança registrada do Sicoob; default cai no offline |
 | `INTER_REGISTERED_READY` | `true` usa a cobrança registrada do Inter; default cai no offline |
 | `ITAU_REGISTERED_READY` | `true` usa a cobrança registrada do Itaú; default cai no offline |
-| `EVENT_WEBHOOK_URL` | webhook do consumidor **global** (push de eventos) |
-| `EVENT_WEBHOOK_SECRET` | segredo HMAC do destino global (`X-Signature`) |
-| `SUB__<tenant>__URL` | callback **por tenant** (multi-sistema) — sobrepõe o global |
-| `SUB__<tenant>__SECRET` | segredo HMAC daquele tenant/consumidor |
 | `VAULT__<tenant>__<provider>__*` | **fallback** de credenciais por tenant — o padrão é o consumidor enviar `credentials` no request (corpo nos POSTs; header `X-Bank-Credentials` em GET/DELETE), sem gravar nada no servidor |
 | `C6_BASE_URL` / `C6_AUTH_URL` | endpoints do C6 (default: sandbox `baas-api-sandbox.c6bank.info` + `/v1/auth`) |
 | `C6_BILLING_SCHEME` | carteira C6: `21` sandbox (default) / `15` produção |
@@ -302,8 +301,6 @@ python -c "from app.core.outbox import limpar; print(limpar())"
 cd gateway
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-export EVENT_WEBHOOK_URL=https://meu-consumidor/webhooks/cobranca-api
-export EVENT_WEBHOOK_SECRET=troque-isto
 uvicorn app.main:app --reload
 # http://localhost:8000/docs
 ```

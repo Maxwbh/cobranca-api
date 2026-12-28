@@ -4,6 +4,9 @@ import respx
 
 from app.core import forwarder, outbox
 
+#: Destino explícito: não há mais destino global por variável de ambiente.
+DESTINO = "https://consumidor.test/hook"
+
 
 @pytest.fixture
 def sem_espera(monkeypatch):
@@ -16,46 +19,41 @@ def sem_espera(monkeypatch):
 @respx.mock
 def test_falha_de_entrega_vai_para_a_fila(monkeypatch):
     """Era o TODO do forwarder: consumidor fora do ar por 30s e o evento SUMIA."""
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumidor.test/hook")
     respx.post("https://consumidor.test/hook").mock(return_value=httpx.Response(500))
 
-    assert forwarder.forward_event({"event": "cobranca.atualizada", "id": "X1"}) is False
+    assert forwarder.forward_event({"event": "cobranca.atualizada", "id": "X1"}, url=DESTINO) is False
     assert outbox.get_outbox().contar(outbox.PENDENTE) == 1
 
 
 @respx.mock
 def test_erro_de_rede_tambem_enfileira(monkeypatch):
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumidor.test/hook")
     respx.post("https://consumidor.test/hook").mock(side_effect=httpx.ConnectError("recusado"))
 
-    assert forwarder.forward_event({"event": "x"}) is False
+    assert forwarder.forward_event({"event": "x"}, url=DESTINO) is False
     assert outbox.get_outbox().contar(outbox.PENDENTE) == 1
 
 
 @respx.mock
 def test_entrega_de_primeira_nao_enfileira(monkeypatch):
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumidor.test/hook")
     respx.post("https://consumidor.test/hook").mock(return_value=httpx.Response(200))
 
-    assert forwarder.forward_event({"event": "x"}) is True
+    assert forwarder.forward_event({"event": "x"}, url=DESTINO) is True
     assert outbox.get_outbox().contar(outbox.PENDENTE) == 0
 
 
 def test_sem_destino_nao_enfileira(monkeypatch):
-    monkeypatch.delenv("EVENT_WEBHOOK_URL", raising=False)
     assert forwarder.forward_event({"event": "x"}) is False
-    assert outbox.get_outbox().contar(outbox.PENDENTE) == 0
+    assert outbox.get_outbox().contar(outbox.PENDENTE) == 0  # sem destino
 
 
 # --- re-tentativa -----------------------------------------------------------------
 
 @respx.mock
 def test_consumidor_volta_e_o_evento_sai(monkeypatch, sem_espera):
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumidor.test/hook")
     rota = respx.post("https://consumidor.test/hook")
 
     rota.mock(return_value=httpx.Response(503))
-    forwarder.forward_event({"event": "cobranca.atualizada", "id": "X9"})
+    forwarder.forward_event({"event": "cobranca.atualizada", "id": "X9"}, url=DESTINO)
     assert outbox.get_outbox().contar(outbox.PENDENTE) == 1
 
     rota.mock(return_value=httpx.Response(200))
@@ -68,12 +66,11 @@ def test_consumidor_volta_e_o_evento_sai(monkeypatch, sem_espera):
 def test_a_assinatura_continua_valida_na_re_tentativa(monkeypatch, sem_espera):
     """O outbox guarda o CORPO serializado, não o dict: reserializar poderia
     trocar a ordem das chaves e invalidar a assinatura que o consumidor confere."""
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumidor.test/hook")
-    monkeypatch.setenv("EVENT_WEBHOOK_SECRET", "segredo")
     rota = respx.post("https://consumidor.test/hook")
 
     rota.mock(return_value=httpx.Response(500))
-    forwarder.forward_event({"event": "cobranca.atualizada", "id": "X2", "status": "liquidado"})
+    forwarder.forward_event({"event": "cobranca.atualizada", "id": "X2", "status": "liquidado"},
+                           url=DESTINO, secret="segredo")
     corpo_primeira = rota.calls.last.request.content
 
     rota.mock(return_value=httpx.Response(200))
@@ -88,10 +85,9 @@ def test_a_assinatura_continua_valida_na_re_tentativa(monkeypatch, sem_espera):
 def test_desiste_depois_do_limite(monkeypatch, sem_espera):
     """A fila não cresce para sempre: destino morto vira `desistiu`, com o
     último erro guardado para quem for investigar."""
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumidor.test/hook")
     respx.post("https://consumidor.test/hook").mock(return_value=httpx.Response(500))
 
-    forwarder.forward_event({"event": "x"})  # tentativa 1 (inline)
+    forwarder.forward_event({"event": "x"}, url=DESTINO)  # tentativa 1 (inline)
     for _ in range(outbox.max_tentativas()):
         outbox.drenar(forwarder.entregar)
 
@@ -103,7 +99,6 @@ def test_desiste_depois_do_limite(monkeypatch, sem_espera):
 @respx.mock
 def test_um_destino_ruim_nao_trava_a_fila(monkeypatch, sem_espera):
     """O drenador não pode morrer no primeiro item que explode."""
-    monkeypatch.setenv("EVENT_WEBHOOK_SECRET", "")
     ob = outbox.get_outbox()
     ob.enfileirar(url="https://morto.test/hook", secret="", corpo=b'{"event":"a"}')
     ob.enfileirar(url="https://vivo.test/hook", secret="", corpo=b'{"event":"b"}')

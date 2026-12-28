@@ -19,7 +19,7 @@ from app.providers.c6 import ProcessamentoPendente
 from app.routers import (
     bancos, bolepix, carne, checkout, cobranca, conciliacao, credenciais,
                          cobrancas, extrato, jobs, offline, pix, pix_automatico,
-                         webhook_banco,
+                         webhook_banco, webhook_eventos,
                          webhooks)
 
 # Portais oficiais (linkados nas descrições — o Swagger UI renderiza markdown)
@@ -84,7 +84,9 @@ TAGS = [
      "description": "Extrato da conta PJ (C6 /v1/statement; Sicoob conta-corrente v4 — mensal; Inter /banking/v2/extrato). "
                     f"Docs oficiais: [C6 Extrato]({_DOC_C6}/apis/statement) · [Sicoob]({_DOC_SICOOB}) · [Inter]({_DOC_INTER})."},
     {"name": "config",
-     "description": "Configurações NO banco: URL de webhook (boleto e Pix por chave). "
+     "description": "Para onde vão os eventos: `/config/webhook-eventos` é a inscrição do **seu** "
+                    "sistema nos eventos do tenant (URL + segredo do HMAC, gerado aqui). "
+                    "Configurações NO banco: URL de webhook (boleto e Pix por chave). "
                     "Cadastro de webhook de boleto no **C6** e no **Inter**; o Sicoob não expõe a rota "
                     "(responde `422`). O de Pix por chave é BACEN, igual em todos. "
                     f"Docs oficiais: [C6 Notificações]({_DOC_C6}/apis/notifications) · [Inter]({_DOC_INTER}) · "
@@ -168,8 +170,9 @@ app = FastAPI(
         "**Push de eventos (saída, não é um path desta API):** ao receber o webhook do "
         "banco, o gateway envia o evento normalizado (`WebhookEvent`) por `POST` ao "
         "consumidor dono do tenant, assinado em `X-Signature: sha256=<hmac_sha256(secret, "
-        "raw_body)>`. Destino por tenant via `SUB__<tenant>__URL/SECRET`, com fallback "
-        "global `EVENT_WEBHOOK_URL/SECRET`.\n\n"
+        "raw_body)>`. O destino é o que o **consumidor** inscreveu em "
+        "`PUT /config/webhook-eventos` (com o token `bapi_` do tenant); sem inscrição, o "
+        "evento não vai para ninguém. Não há destino global na configuração da API.\n\n"
         "**Respostas `dict` (passthrough):** rotas Pix/Pix Automático/extrato/conciliação "
         "devolvem o corpo do banco como veio (padrão BACEN/documentação do banco), sem "
         "re-tipagem — o contrato é o do banco; o gateway normaliza autenticação, "
@@ -434,6 +437,7 @@ app.include_router(cobrancas.router)
 app.include_router(pix_automatico.router)
 app.include_router(webhook_banco.router)
 app.include_router(webhook_banco.pix_router)
+app.include_router(webhook_eventos.router)
 app.include_router(webhooks.router)
 # Catch-all /api/* por último (convenção; rotas tipadas ficam na raiz, sem colisão).
 app.include_router(offline.router)

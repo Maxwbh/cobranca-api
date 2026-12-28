@@ -786,10 +786,40 @@ divergente, **401**. Os bancos não assinam o payload; o token de rota é a prov
 de origem, e sem ela qualquer um forjaria um `liquidado`.
 
 O evento é normalizado (`WebhookEvent`) e **empurrado por POST assinado**
-(`X-Signature: sha256=<hmac_sha256(secret, body)>`) ao consumidor dono do
-tenant (`SUB__<tenant>__URL/SECRET`) ou ao destino global
-(`EVENT_WEBHOOK_URL/SECRET`). Se o push não sair de primeira, o evento fica em
-fila e é re-tentado com backoff — a resposta traz `pendente_de_entrega: true`.
+(`X-Signature: sha256=<hmac_sha256(secret, body)>`) para o destino que o
+consumidor do tenant inscreveu em `/config/webhook-eventos` (abaixo). Sem
+inscrição, o evento não vai para ninguém. Se o push não sair de primeira, o
+evento fica em fila e é re-tentado com backoff — a resposta traz
+`pendente_de_entrega: true`.
+
+### `/config/webhook-eventos` — para onde vão os eventos do seu tenant
+
+O destino é do **seu sistema**, não da configuração da API. Até 12/2026 ele
+vinha de variáveis de ambiente do serviço (`EVENT_WEBHOOK_URL/SECRET` e
+`SUB__<tenant>__URL/SECRET`); elas não valem mais.
+
+| Método | Rota | O que faz |
+|---|---|---|
+| `PUT` | `/config/webhook-eventos?tenant_id=` | inscreve ou troca a URL. Na criação (`201`), devolve o `secret` **inteiro, uma vez só** |
+| `GET` | `/config/webhook-eventos?tenant_id=` | a inscrição, com o `secret` mascarado |
+| `DELETE` | `/config/webhook-eventos?tenant_id=` | remove: os eventos deixam de sair |
+| `POST` | `/config/webhook-eventos/segredo?tenant_id=` | gera um `secret` novo (o anterior deixa de valer na hora) |
+| `POST` | `/config/webhook-eventos/teste?tenant_id=` | manda um `ping` assinado agora e diz o que o seu sistema respondeu |
+
+Todas exigem `Authorization: Bearer bapi_...`, um token do `POST /credenciais`
+**deste tenant**: sem ele, `401`; com token de outro tenant, `403`. A URL segue
+a regra do `/config/webhook-*` — https e alcançável de fora.
+
+```bash
+curl -s -X PUT "$GW/config/webhook-eventos?tenant_id=empresa_123" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"url": "https://api.empresa.com.br/webhooks/cobranca"}'
+# 201 {"tenant_id": "empresa_123", "url": "...", "secret": "whsec_...", ...}
+
+curl -s -X POST "$GW/config/webhook-eventos/teste?tenant_id=empresa_123" \
+  -H "Authorization: Bearer $TOKEN"
+# {"entregue": true, "status_code": 200, "erro": null}
+```
 
 Três campos do `WebhookEvent` que valem ler antes de integrar:
 
@@ -1060,10 +1090,11 @@ curl -s -X POST $GW/cobranca -H 'Content-Type: application/json' -d '{
 
 ```text
 1. POST /credenciais            → guarda o bapi_ (por tenant+banco)
-2. POST /cobranca | POST /pix   → emite (Bearer bapi_)
-3. Banco notifica /webhooks/c6/{tenant} → push assinado ao seu sistema
-4. GET /conciliacao/recebiveis  → bate o financeiro
-5. DELETE /credenciais          → rotação/revogação quando precisar
+2. PUT /config/webhook-eventos  → inscreve a URL do seu sistema; guarde o whsec_
+3. POST /cobranca | POST /pix   → emite (Bearer bapi_)
+4. Banco notifica /webhooks/c6/{tenant} → push assinado à URL do passo 2
+5. GET /conciliacao/recebiveis  → bate o financeiro
+6. DELETE /credenciais          → rotação/revogação quando precisar
 ```
 
 Configuração completa (envs) no [guia de deploy](../deploy.md);
