@@ -548,7 +548,8 @@ curl -X POST http://localhost:8000/carne -H 'Content-Type: application/json' -d 
 > credencial (`"ambiente": "producao"` ou `"homologacao"`). Sem ambiente, é
 > homologação: os bancos são chamados no **sandbox** e o Itaú, sem sandbox
 > conhecido, é recusado — nunca há cobrança de verdade por esquecimento. Os
-> endereços de cada banco estão em `GET /bancos` → `enderecos`.
+> endereços de cada banco estão em `GET /bancos` → `enderecos`; o passo a passo,
+> em [Produção e homologação](./docs/api/producao-e-homologacao.md).
 
 Detalhes, variáveis de ambiente e o que o serviço pede do host no
 [guia de deploy](https://maxwbh.github.io/cobranca-api/deploy) — o `render.yaml`
@@ -584,6 +585,7 @@ deploy de referência.
 | PIX híbrido + Remessa PIX | [docs/api/pix.md](./docs/api/pix.md) |
 | Parsing OFX | [docs/api/ofx-parsing.md](./docs/api/ofx-parsing.md) |
 | Troubleshooting | [docs/api/troubleshooting.md](./docs/api/troubleshooting.md) |
+| Produção e homologação | [docs/api/producao-e-homologacao.md](./docs/api/producao-e-homologacao.md) |
 | Boleto online × offline (comparativo) | [docs/api/online-vs-offline.md](./docs/api/online-vs-offline.md) |
 | Arquitetura | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) |
 | Roadmap | [roadmap de providers](./docs/development/roadmap-providers.md) |

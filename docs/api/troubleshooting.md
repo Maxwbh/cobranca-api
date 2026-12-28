@@ -416,7 +416,8 @@ Quem decide é a **credencial**, no campo `ambiente` (`homologacao` |
 sandbox do banco. Até 12/2026 era a variável `AMBIENTE` do serviço, igual para
 todos os consumidores; ela não é lida mais. `GET /credenciais` diz o `ambiente`
 do token, e `GET /bancos` → `enderecos` diz para onde cada banco é chamado em
-cada ambiente.
+cada ambiente. Passo a passo de cada ambiente em
+[Produção e homologação](producao-e-homologacao.md).
 
 O caminho `off` não passa por aqui: a engine não chama banco, e o ambiente não
 muda nada nela.
@@ -424,7 +425,8 @@ muda nada nela.
 ### 1. `422` "não tem sandbox conhecido" (Itaú)
 
 A credencial é de homologação (ou não declarou ambiente), e o Itaú não tem
-sandbox conhecido. A chamada é recusada para não ir à produção calada. Para
+sandbox conhecido. A recusa vem no `POST /credenciais` e em cada chamada com
+`credentials` no pedido, para nada ir à produção calado. Para
 produção, cadastre a credencial com `"ambiente": "producao"`. Para emitir o 341
 sem a API do banco, `provider=off`.
 

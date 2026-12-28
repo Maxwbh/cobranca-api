@@ -39,9 +39,8 @@ description: "Referência do gateway REST da Cobranca-API: autenticação, bolet
   > já enviado ao banco com esses payloads. O apelido sai na 4.0.0.
   >
   > Combinação que não existe falha alto, com a lista de quem tem:
-  > `provider=on&banco=bradesco` → `422` (não há API REST do Bradesco aqui);
-  > `provider=off&banco=inter` → `422` (a engine não tem o layout 077, e cair em
-  > outro banco emitiria boleto registrado no lugar errado).
+  > `provider=on&banco=bradesco` → `422` (não há API REST do Bradesco aqui:
+  > "com 'on': c6, inter, itau, sicoob").
 - **Criação responde `201` com `Location`** — `POST /cobranca`, `/pix`,
   `/checkout` e `/bolepix`. O `Location` já vem com `tenant_id`, `provider` e o
   `banco`, então é seguível como está — sem os três, a rota de consulta responde
@@ -49,6 +48,9 @@ description: "Referência do gateway REST da Cobranca-API: autenticação, bolet
   cria) e também traz o header. `POST /carne` é a exceção: responde `201` **sem
   `Location`**, porque o carnê não é recurso consultável — cada parcela volta no
   corpo com o próprio id.
+- **`ambiente`** — produção ou homologação, **na credencial**
+  (`"ambiente": "producao"`; sem ele, homologação). Só vale no caminho `on`. Passo
+  a passo em [Produção e homologação](producao-e-homologacao.md).
 - **Credenciais** (ordem de precedência):
   1. `Authorization: Bearer bapi_...` — token do `/credenciais` (recomendado);
   2. `credentials` no corpo (POSTs) ou header `X-Bank-Credentials`
@@ -295,15 +297,25 @@ curl -X POST http://localhost:8000/credenciais \
   -H 'Content-Type: application/json' \
   -d '{
     "tenant_id": "empresa_123",
-    "provider": "c6",
+    "provider": "on", "banco": "c6",
+    "ambiente": "producao",
     "credentials": {
       "client_id": "...", "client_secret": "...",
       "pfx_base64": "...", "pfx_password": "..."
     }
   }'
-# 201 → {"token": "bapi_kJx...", "tenant_id": "empresa_123", "provider": "c6"}
+# 201 → {"token": "bapi_kJx...", "tenant_id": "empresa_123", "provider": "on",
+#        "banco": "c6", "ambiente": "producao", "certificado": {...}}
 #   guarde o token: ele não é recuperável (o servidor não o armazena)
 ```
+
+`ambiente` (`homologacao` | `producao`) diz para onde **todas** as chamadas com
+este token vão; sem ele, homologação. Valor desconhecido, Itaú sem
+`"ambiente": "producao"` (não há sandbox dele) e certificado do outro ambiente
+respondem `422` aqui, antes de qualquer ida ao banco. Homologação e produção ao
+mesmo tempo são dois cadastros, dois tokens — ver
+[Produção e homologação](producao-e-homologacao.md). O formato legado
+(`"provider": "c6"`, sem `banco`) segue aceito.
 
 ### `DELETE /credenciais`
 Revoga o token **imediatamente** (apaga o registro cifrado).
@@ -320,7 +332,7 @@ curl -X DELETE http://localhost:8000/credenciais \
 
 ### `POST /cobranca`
 Registra a cobrança. Com `provider=on&banco=c6` usa a API REST do banco, sempre
-(sem credencial, `424`); com `provider=off&banco=<qualquer um dos 18>` renderiza
+(sem credencial, `424`); com `provider=off&banco=<qualquer um dos 19>` renderiza
 na engine pyCobrança, no mesmo processo, sem chamar banco.
 
 ```jsonc

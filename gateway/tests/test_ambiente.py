@@ -144,3 +144,27 @@ def test_offline_nao_depende_de_ambiente(client):
     outro = client.post("/cobranca", json={**corpo, "credentials": {"ambiente": "producao"}}).json()
     assert um["status"] == "registrado", um
     assert um["codigo_barras"] == outro["codigo_barras"]
+
+
+def test_itau_de_homologacao_e_recusado_no_cadastro(client):
+    """Antes, o cadastro respondia 201 e TODA chamada com o token era 422 depois."""
+    corpo = {"tenant_id": "e", "provider": "on", "banco": "itau",
+             "credentials": {"client_id": "x"}}
+    r = client.post("/credenciais", json=corpo)
+    assert r.status_code == 422 and "ambiente=producao" in r.text, r.text
+    r = client.post("/credenciais", json={**corpo, "ambiente": "producao"})
+    assert r.status_code == 201 and r.json()["ambiente"] == "producao"
+
+
+@pytest.mark.parametrize("pedido,parametros", [
+    ({"credentials": {"client_id": "x", "ambiente": "staging"}}, "c6"),
+    ({"credentials": {"client_id": "x"}}, "itau"),
+])
+def test_erro_de_ambiente_sai_inteiro_em_espanhol(client, pedido, parametros):
+    cab = base64.b64encode(json.dumps(pedido["credentials"]).encode()).decode()
+    r = client.get("/cobranca/1", params={"tenant_id": "t", "provider": "on", "banco": parametros},
+                   headers={"X-Bank-Credentials": cab, "Accept-Language": "es"})
+    assert r.status_code == 422
+    detalhe = r.json()["detail"]
+    for palavra in ("não", "credencial é", "homologação", "chamada", "produção"):
+        assert palavra not in detalhe, detalhe

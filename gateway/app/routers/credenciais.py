@@ -56,6 +56,10 @@ def cadastrar(body: CredencialIn) -> CredencialOut:
         raise HTTPException(status_code=422, detail=(
             f"ambiente '{body.ambiente}' no campo e '{no_corpo}' dentro de credentials: "
             "informe um só"))
+    # Banco sem endereço no ambiente pedido (Itaú em homologação): recusado
+    # aqui, e não em cada chamada depois de um cadastro que respondeu 201.
+    if chave in amb_mod.ENDERECOS:
+        amb_mod.endereco(chave, amb)
     credenciais = {**body.credentials, "ambiente": amb}
     cert = _certificado(credenciais, chave, amb)
     # O certificado diz o ambiente dele no host do CN. Declarado num e carimbado

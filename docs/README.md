@@ -30,6 +30,7 @@ Documentação técnica da **Cobranca-API** — plataforma REST de cobrança ban
 |---------|-----------|
 | [openapi.yaml](./openapi.yaml) | Especificação OpenAPI 3.0 da superfície offline (`/api/*`) |
 | [api/gateway-python.md](./api/gateway-python.md) | **Referência do gateway Python** — credenciais/token, cobrança, Pix, conciliação, webhooks |
+| [api/producao-e-homologacao.md](./api/producao-e-homologacao.md) | **Produção e homologação** — como montar cada ambiente: o ambiente na credencial, o caminho no `provider`, o que muda por banco |
 | [api/online-vs-offline.md](./api/online-vs-offline.md) | **Boleto online × offline** — C6 e Sicoob lado a lado, com documentos reais dos sandboxes |
 | [api/gateway-python.md#códigos-de-erro-comuns](./api/gateway-python.md) | **Erros** — o que a API responde quando o banco recusa, e o que fazer com cada faixa |
 | [api/troubleshooting.md](./api/troubleshooting.md) | Solução de problemas comuns |

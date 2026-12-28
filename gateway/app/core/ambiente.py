@@ -100,7 +100,7 @@ def endereco(banco: str, amb: Any = None) -> tuple[str, str]:
     if padrao is None:
         raise AmbienteSemSandbox(
             f"o banco '{banco}' não tem sandbox conhecido e a credencial é de "
-            "homologação: a chamada iria para a produção. Para produção, cadastre a "
+            "homologação: a chamada iria para a produção. Para produção, use uma "
             "credencial com ambiente=producao")
     base, auth = padrao
     return base, auth.format(base=base)
