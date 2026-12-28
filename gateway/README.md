@@ -234,6 +234,7 @@ Medido com `provider=on` e a flag ausente, para os quatro bancos:
 | `WEBHOOK_CONFIRM` | `0` desliga a reconsulta ao banco antes de propagar `liquidado` (default: ligada) |
 | `WEBHOOK_URL_PERMITE_LOCAL` | `1` aceita `http://` e destino não roteável em `/config/webhook-*` — só para homologação com túnel local |
 | `UPLOAD_MAX_BYTES` | Teto por arquivo nas rotas `/api/*` de upload (default 10 MB) — acima disso, `413` |
+| `HEADER_JSON_MAX_BYTES` | Teto do JSON de resultado nos cabeçalhos das rotas em lote (default `8192`); acima disso sai truncado e sinalizado, e o detalhe vem por `include_data=true`. Atrás de proxy com limite menor de cabeçalho (nginx, ALB), use ex.: `6144` |
 | `WEBHOOK_DEDUP` | `0` desliga o dedup de reentrega do banco (default: ligado) |
 | `OUTBOX_DRAIN_INTERVAL` | segundos entre drenagens da fila de push (default `30`; `0` desliga a thread **e a limpeza**) |
 | `WEBHOOK_INBOX_RETENCAO_DIAS` | idade máxima das marcas de dedup (default `7`) |
@@ -244,6 +245,11 @@ Medido com `provider=on` e a flag ausente, para os quatro bancos:
 | `SUPABASE_DB_URL` / `DATABASE_URL` | Postgres/Supabase p/ o store de tokens de credencial (senão SQLite) |
 | `CREDENTIAL_DB_SCHEMA` | schema Postgres do store — **próprio, fora do `public`** (default `boleto_api`; no Supabase, não expor no PostgREST) |
 | `CREDENTIAL_DB_PATH` | caminho do SQLite do store de tokens (default `credentials.db`) |
+| `JOB_DB_PATH` | SQLite dos jobs em lote (default: o mesmo `CREDENTIAL_DB_PATH`) |
+| `DB_SCHEMA` | schema Postgres de idempotência, outbox e inscrições de eventos (default `boleto_api`). **Não é o mesmo** que `CREDENTIAL_DB_SCHEMA`, que vale para credenciais e jobs: com Postgres em schema próprio, defina as duas com o mesmo valor |
+| `COBRANCA_ERRO_HTTP` | `1` faz `POST /cobranca` com `status: "erro"` responder `422` em vez de `201` (o corpo não muda). Default desligado; vira o padrão na 4.0.0 |
+| `BOLETO_ACEITA_CAMPO_DESCONHECIDO` | `1` volta a descartar calado o campo que a engine não conhece, em vez de recusar com sugestão. Válvula temporária para uma integração antiga; sai na 4.0.0 |
+| `ITAU_SCOPES` / `ITAU_PATH_BOLETOS` | escopos OAuth (separados por espaço) e caminho da API de boletos do Itaú — o contrato ainda não foi confirmado com o banco, por isso sai por variável |
 
 ### Webhook de entrada — por que ele agora recusa por padrão
 
