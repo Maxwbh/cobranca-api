@@ -31,7 +31,7 @@ docker run -p 8000:8000 -e LOG_LEVEL=info ghcr.io/maxwbh/cobranca-api:latest
 Em produção, **fixe a versão** — `latest` muda a cada release:
 
 ```bash
-docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:3.0.1
+docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:3.1.0
 ```
 
 Para buildar do código, `docker build -t cobranca-api .` na raiz do repositório.
