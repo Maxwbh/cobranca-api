@@ -172,6 +172,18 @@ Para testes isso é aceitável; para produção, não.
 O disco do free tier é **efêmero** — vale tudo o que está em
 [Persistência](#-persistência).
 
+**Variáveis que deixaram de valer (12/2026)** — apague do painel se existirem:
+
+| Variável | Por quê |
+|---|---|
+| `EVENT_WEBHOOK_URL`, `EVENT_WEBHOOK_SECRET` | o destino dos eventos é inscrito pelo consumidor em `PUT /config/webhook-eventos`; a API não lê mais. **Antes de apagar, o consumidor precisa estar inscrito**, senão não há o que reverter |
+| `SUB__<tenant>__URL`, `SUB__<tenant>__SECRET` | idem, por tenant |
+| `C6_BASE_URL`, `SICOOB_BASE_URL`, `INTER_BASE_URL`, `ITAU_BASE_URL` e os `_AUTH_URL` | o endereço sai do `AMBIENTE`. Só mantenha se apontam para mock ou túnel; com o endereço real do banco, são redundantes — e, se divergirem do `AMBIENTE`, vencem ele |
+| `C6_BILLING_SCHEME` | a carteira (21/15) sai do `AMBIENTE`; só mantenha para forçar outra |
+
+Confira depois em `GET /bancos`: `ambiente` e a `base_url` de cada banco têm de
+ser os esperados.
+
 **Serviço herdado da v1 (Ruby)** pode ter, no painel, variáveis que hoje não
 fazem nada — o container é uvicorn, não Puma: `PUMA_WORKERS`,
 `PUMA_MAX_THREADS`, `PUMA_MIN_THREADS`, `RACK_ENV`,
