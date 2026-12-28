@@ -544,6 +544,12 @@ curl -X POST http://localhost:8000/carne -H 'Content-Type: application/json' -d 
 | **Build local** | `docker build -t cobranca-api . && docker run -p 8000:8000 cobranca-api` |
 | **Docker Compose** | `docker compose up --build` |
 
+> ⚠️ **Produção ou homologação é decidido pela API, numa variável só:
+> `AMBIENTE=producao`.** Sem ela, toda chamada a banco vai ao **sandbox** (C6,
+> Sicoob, Inter) e o Itaú, sem sandbox conhecido, é recusado — nunca há
+> cobrança de verdade por esquecimento. Quem consome a API não escolhe o
+> ambiente; confere em `GET /bancos` (`ambiente` e `base_url` de cada banco).
+
 Detalhes, variáveis de ambiente e o que o serviço pede do host no
 [guia de deploy](https://maxwbh.github.io/cobranca-api/deploy) — o `render.yaml`
 do repositório é um apêndice ali, para subir uma instância de teste; não é o

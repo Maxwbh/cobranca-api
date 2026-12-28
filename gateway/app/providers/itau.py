@@ -29,11 +29,15 @@ import os
 from typing import Any
 
 from app.clients.oauth_mtls import OAuthMtlsClient
+from app.core import ambiente
 from app.providers.base import BankProvider
 from app.schemas import Cobranca, CobrancaOut, Pagador, Status
 
 # --- confirmado (portal público) ----------------------------------------------
-ITAU_AUTH = os.environ.get("ITAU_AUTH_URL", "https://sts.itau.com.br/api/oauth/token")
+# Base e autenticação saem do AMBIENTE da instalação (core/ambiente.py). O
+# Itaú não tem sandbox conhecido aqui: em homologação, só com ITAU_BASE_URL e
+# ITAU_AUTH_URL definidas — sem elas a chamada é recusada, em vez de ir para a
+# produção (https://api.itau.com.br, token em https://sts.itau.com.br/api/oauth/token).
 # Fluxo JWT alternativo, se o convênio exigir:
 #   https://sts.itau.com.br/as/token.oauth2 com
 #   grant_type=urn:ietf:params:oauth:grant-type:client_credentials
@@ -42,7 +46,6 @@ ITAU_AUTH = os.environ.get("ITAU_AUTH_URL", "https://sts.itau.com.br/api/oauth/t
 # Tudo abaixo sai por env justamente para poder ser corrigido sem alterar código
 # quando o catálogo abrir — e para que um valor errado seja visível em
 # configuração, não escondido numa constante.
-ITAU_BASE = os.environ.get("ITAU_BASE_URL", "https://api.itau.com.br")
 _BOLETOS = os.environ.get("ITAU_PATH_BOLETOS", "/cash_management/v2/boletos")
 ITAU_SCOPES = [s for s in os.environ.get("ITAU_SCOPES", "").split() if s] or [
     # Nomes citados na documentação pública das APIs de cobrança.
@@ -61,9 +64,10 @@ class ItauProvider(BankProvider):
     """
 
     def _client(self) -> OAuthMtlsClient:
+        base, auth = ambiente.endereco("itau")
         return OAuthMtlsClient(
-            base_url=ITAU_BASE,
-            auth_url=ITAU_AUTH,
+            base_url=base,
+            auth_url=auth,
             client_id=self.credencial("client_id"),
             client_secret=self.credentials.get("client_secret", ""),
             # O Itaú entrega .crt + .key (certificado dinâmico assinado por ele),

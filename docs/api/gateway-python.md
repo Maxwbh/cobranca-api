@@ -64,13 +64,15 @@ autenticação:
 
 ```bash
 curl http://localhost:8000/bancos
-# → {"caminhos": {"on": "API do banco...", "off": "engine pyCobrança..."},
+# → {"ambiente": {"nome": "homologacao", "variavel": "AMBIENTE"},
+#    "caminhos": {"on": "API do banco...", "off": "engine pyCobrança..."},
 #    "autenticacao_api": {...},
 #    "bancos": [
 #      {"id": "c6", "codigo_banco": "336", "tipo": "rest",
 #       "caminhos": ["on", "off"], "registrado_pronto": true,
 #       "fallback_offline": "banco_c6", "caminho_efetivo": "on",
 #       "flag": "C6_REGISTERED_READY",
+#       "base_url": "https://baas-api-sandbox.c6bank.info",
 #       "capacidades": ["boleto", "boleto_alteracao", "boleto_baixa", "boleto_pdf",
 #                       "bolepix", "checkout_cartao", "conciliacao_cartao", "extrato",
 #                       "pix", "pix_automatico", "pix_lote", "pix_recebidos",
@@ -87,6 +89,13 @@ emitir pelo C6?". Enquanto `<BANCO>_REGISTERED_READY` estiver desligado, o
 caminho `on` é **rebaixado para a engine** — `registrado_pronto: false` e
 `caminho_efetivo: "off"` dizem isso antes de o integrador descobrir pelo boleto.
 `fallback_offline: null` (Inter) significa que não há para onde cair.
+
+**Produção ou homologação é da instalação, não de quem chama.** `ambiente` diz
+qual é (`AMBIENTE=producao` no serviço; sem a variável, homologação), e
+`base_url` diz para onde aquele banco é chamado. Em homologação, C6, Sicoob e
+Inter vão ao sandbox, e o Itaú, sem sandbox conhecido, vem com `base_url: null`
+e é recusado com `422` — nunca desviado para a produção. O sistema consumidor
+não precisa (nem consegue) escolher o ambiente: basta conferir aqui.
 
 Antes de chamar qualquer operação, o sistema consumidor pode checar se o banco
 do tenant suporta a capacidade. Nem todo banco faz tudo, e as diferenças são
@@ -994,8 +1003,8 @@ TOKEN=$(curl -s -X POST $GW/credenciais -H 'Content-Type: application/json' -d '
   "credentials": {"client_id": "<client_id do portal>",
                    "access_token": "<token estático do portal>"}
 }' | jq -r .token)
-# produção: troque access_token por client_secret + pfx_base64/pfx_password
-# e aponte SICOOB_BASE_URL para https://api.sicoob.com.br
+# produção: troque access_token por client_secret + pfx_base64/pfx_password,
+# numa instalação com AMBIENTE=producao (sem ela, a API chama o sandbox)
 
 # 2. Boleto v3 (numeroCliente/codigoModalidade da cooperativa)
 curl -s -X POST $GW/cobranca -H "Authorization: Bearer $TOKEN" \

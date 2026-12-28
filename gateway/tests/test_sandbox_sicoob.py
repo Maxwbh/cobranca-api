@@ -19,10 +19,11 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture
 def provider(monkeypatch):
-    # SICOOB_BASE é resolvido no import do módulo — patcheia o atributo direto
-    base = os.environ.get("SICOOB_SANDBOX_BASE_URL",
-                          "https://sandbox.sicoob.com.br/sicoob/sandbox")
-    monkeypatch.setattr("app.providers.sicoob.SICOOB_BASE", base)
+    # O sandbox já é o padrão fora de AMBIENTE=producao; a variável só aponta
+    # para outro endereço de homologação, se houver.
+    monkeypatch.delenv("AMBIENTE", raising=False)
+    if os.environ.get("SICOOB_SANDBOX_BASE_URL"):
+        monkeypatch.setenv("SICOOB_BASE_URL", os.environ["SICOOB_SANDBOX_BASE_URL"])
     from app.providers.sicoob import SicoobProvider
 
     return SicoobProvider(

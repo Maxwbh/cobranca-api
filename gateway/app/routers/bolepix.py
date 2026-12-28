@@ -154,8 +154,8 @@ def criar(body: BolepixIn, response: Response, authorization: str | None = _AUTH
         },
     }
     if not dados["payment_method"]["bank_slip"].get("billing_scheme"):
-        from app.providers.c6 import C6_BILLING_SCHEME
-        dados["payment_method"]["bank_slip"]["billing_scheme"] = C6_BILLING_SCHEME
+        from app.core import ambiente
+        dados["payment_method"]["bank_slip"]["billing_scheme"] = ambiente.carteira_c6()
     if bp.dias_apos_vencimento is not None:
         dados["days_after_due_date"] = bp.dias_apos_vencimento
     dados["payment_method"]["pix"] = {"key": chave, "type": "EVP"}

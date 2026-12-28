@@ -334,8 +334,8 @@ manual no internet banking.
 ## Depois da aprovação
 
 - [ ] `C6_REGISTERED_READY=true`
-- [ ] `billing_scheme` 21 → **15**
-- [ ] `C6_BASE_URL` de produção (`baas-api.c6bank.info`)
+- [ ] `AMBIENTE=producao` na instalação de produção — leva a base `baas-api.c6bank.info` e a carteira **15**
+- [ ] `GET /bancos` mostrando `ambiente.nome = producao` e a `base_url` de produção
 - [ ] Credenciais de produção no cofre (`VAULT__<tenant>__c6__*`)
 - [ ] Reexecutar o smoke da coleção Postman contra produção
 

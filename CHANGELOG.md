@@ -24,11 +24,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **`motivos` no retorno CNAB**: o porquê da ocorrência (o que o banco recusou numa entrada rejeitada), em códigos como o banco gravou, sempre em lista. A chave só vem quando o arquivo traz motivo. No CSV, coluna *Motivos*. Posição e tabela por banco em [motivos do retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
 
 ### Alterado
+- **⚠️ Produção ou homologação decidido pela API, em `AMBIENTE`.** Sem a variável, toda chamada a banco vai para o **sandbox**. Antes, sem `SICOOB_BASE_URL`, `INTER_BASE_URL` ou `ITAU_BASE_URL`, Sicoob, Inter e Itaú iam para a **produção**, e uma emissão com credencial real virava cobrança de verdade. O Itaú, sem sandbox conhecido, é recusado com `422` em homologação. As variáveis `<BANCO>_BASE_URL` passam a servir só para mock ou túnel. `GET /bancos` mostra o `ambiente` e a `base_url` de cada banco. **Instalação de produção: defina `AMBIENTE=producao` antes de atualizar.**
 - **`motivo_ocorrencia` documentado como o que é**: o rótulo do código de ocorrência, não o motivo. Quem vem do BRCobrança, onde o mesmo nome era a lista de códigos do motivo, passa a ler `motivos`.
 - **Engine pyCobrança 1.1.3** (piso da imagem). O motivo de cada banco foi conferido contra o manual: o Santander 240 passa a trazer motivo, o Santander 400 devolve códigos de 3 dígitos inteiros, e o Banco do Nordeste devolve os erros marcados, só em registro rejeitado.
 - **Banco do Nordeste 400: `data_credito` deixa de vir.** Trazia a data de vencimento; o manual não tem a data de crédito no registro de detalhe.
 
 ### Corrigido
+- **Pix em banco sem Pix (Itaú) respondia `500`.** As rotas de `/pix` chamavam o banco sem checar a capacidade. Agora respondem `422` dizendo que o Pix existe no C6, no Inter e no Sicoob, antes de pedir credencial.
 - **Pix Automático em banco que não o oferece**: o `422` dizia "confirmado nestes bancos: c6, inter, sicoob"; diz "implementado", porque contra o banco só o C6 foi validado. Em espanhol, a mensagem saía pela metade e agora sai inteira.
 - **`422` de capacidade em espanhol** (Bolepix, checkout, coleção e sumário de cobranças, conciliação, extrato): a mensagem saía meio em português ("no oferece … existem en el banco que os publica — hoje o Inter"). Agora sai inteira em espanhol.
 

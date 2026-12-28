@@ -226,8 +226,9 @@ Medido com `provider=on` e a flag ausente, para os quatro bancos:
 | `INTER_REGISTERED_READY` | `true` usa a cobrança registrada do Inter; default cai no offline |
 | `ITAU_REGISTERED_READY` | `true` usa a cobrança registrada do Itaú; default cai no offline |
 | `VAULT__<tenant>__<provider>__*` | **fallback** de credenciais por tenant — o padrão é o consumidor enviar `credentials` no request (corpo nos POSTs; header `X-Bank-Credentials` em GET/DELETE), sem gravar nada no servidor |
-| `C6_BASE_URL` / `C6_AUTH_URL` | endpoints do C6 (default: sandbox `baas-api-sandbox.c6bank.info` + `/v1/auth`) |
-| `C6_BILLING_SCHEME` | carteira C6: `21` sandbox (default) / `15` produção |
+| `AMBIENTE` | **`producao` é a única forma de falar com a produção dos bancos.** Sem a variável, ou com qualquer outro valor, é homologação: C6, Sicoob e Inter no sandbox, e o Itaú (sem sandbox conhecido) recusado com `422`. O consumidor não escolhe o ambiente. `GET /bancos` mostra o ambiente e a `base_url` de cada banco |
+| `C6_BASE_URL` / `C6_AUTH_URL`, `SICOOB_BASE_URL` / `SICOOB_AUTH_URL`, `INTER_BASE_URL` / `INTER_AUTH_URL`, `ITAU_BASE_URL` / `ITAU_AUTH_URL` | **só para apontar a um mock ou túnel**: sobrepõem o endereço do banco, mas não mudam o `AMBIENTE`. Sem elas, o endereço sai do ambiente (`core/ambiente.py`) |
+| `C6_BILLING_SCHEME` | carteira C6; sem ela, `21` em homologação e `15` em produção |
 | `WEBHOOK_TOKEN__<BANCO>` | token do webhook de **entrada** (ex.: `WEBHOOK_TOKEN__C6`) — 401 se divergir. **Obrigatório**: sem ele a rota recusa |
 | `WEBHOOK_ALLOW_UNAUTHENTICATED` | `1` aceita webhook sem token (comportamento anterior a 2.2.0) — **inseguro**, ver abaixo |
 | `WEBHOOK_CONFIRM` | `0` desliga a reconsulta ao banco antes de propagar `liquidado` (default: ligada) |

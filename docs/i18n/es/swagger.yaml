@@ -4610,6 +4610,16 @@ textos:
     ocurrencia `51` en adelante. **CrediSIS** no tiene el campo.
 
     '
+- pt: 'Produção ou homologação — decidido pela instalação (`AMBIENTE=producao`), nunca por quem chama.
+    Sem a variável, homologação: os bancos são chamados no sandbox.'
+  es: 'Producción u homologación — lo decide la instalación (`AMBIENTE=producao`), nunca quien llama.
+    Sin la variable, homologación: los bancos se llaman en el sandbox.'
+- pt: Endereço do banco que ESTA instalação usa, no ambiente dela (ver `ambiente` no topo). `null` quando
+    o banco não tem caminho ON ou não tem endereço neste ambiente — o Itaú em homologação é recusado,
+    não desviado para a produção.
+  es: Dirección del banco que ESTA instalación usa, en su ambiente (ver `ambiente` arriba). `null` cuando
+    el banco no tiene camino ON o no tiene dirección en este ambiente — Itaú en homologación se rechaza,
+    no se desvía a producción.
 - pt: Inscrever
   es: Inscribir
 - pt: Rotacionar

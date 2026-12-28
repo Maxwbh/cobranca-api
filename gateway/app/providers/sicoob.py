@@ -10,7 +10,7 @@
 #   - token: https://auth.sicoob.com.br/auth/realms/cooperado/protocol/openid-connect/token
 #   - header `client_id` em TODA request (peculiaridade Sicoob)
 #   - sandbox: https://sandbox.sicoob.com.br/sicoob/sandbox (token estático do
-#     portal, sem mTLS) — use SICOOB_BASE_URL/SICOOB_AUTH_URL para apontar
+#     portal, sem mTLS) — é o padrão fora de AMBIENTE=producao
 #
 # APIs:
 #   - Cobrança Bancária v3: /cobranca-bancaria/v3 (v2 descontinuada em 2025).
@@ -30,15 +30,13 @@ import os
 from typing import Any
 
 from app.clients.oauth_mtls import OAuthMtlsClient
+from app.core import ambiente
 from app.providers.bacen_pix import BacenPixAutomaticoMixin, BacenPixMixin, BacenPixRecebidosMixin
 from app.providers.base import BankProvider
 from app.schemas import Cobranca, CobrancaOut, Pagador, Status, WebhookEvent
 
-SICOOB_BASE = os.environ.get("SICOOB_BASE_URL", "https://api.sicoob.com.br")
-SICOOB_AUTH = os.environ.get(
-    "SICOOB_AUTH_URL",
-    "https://auth.sicoob.com.br/auth/realms/cooperado/protocol/openid-connect/token",
-)
+# Base e autenticação saem do AMBIENTE da instalação (core/ambiente.py). Até
+# 12/2026 o padrão, sem SICOOB_BASE_URL, era a PRODUÇÃO.
 # Scopes por área (o token só recebe o que for pedido)
 SICOOB_SCOPES = [
     "cobranca_boletos_incluir", "cobranca_boletos_consultar", "cobranca_boletos_baixa",
@@ -53,9 +51,10 @@ class SicoobProvider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMi
     PIX_BASE = "/pix/api/v2"  # BACEN padrão, prefixo do Sicoob
 
     def _client(self) -> OAuthMtlsClient:
+        base, auth = ambiente.endereco("sicoob")
         return OAuthMtlsClient(
-            base_url=SICOOB_BASE,
-            auth_url=SICOOB_AUTH,
+            base_url=base,
+            auth_url=auth,
             client_id=self.credencial("client_id"),
             client_secret=self.credentials.get("client_secret", ""),
             pfx_base64=self.credentials.get("pfx_base64", ""),

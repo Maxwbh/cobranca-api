@@ -46,6 +46,13 @@ services:
       - key: LOG_LEVEL
         value: "info"
 
+      # Produção ou homologação é decisão da API, nesta variável só. Sem ela é
+      # homologação: C6, Sicoob e Inter no sandbox, Itaú recusado. Este
+      # blueprint é de teste, então fica explícito; a produção dos bancos só
+      # com "producao", numa instalação que é de produção de propósito.
+      - key: AMBIENTE
+        value: "homologacao"
+
       # Cofre de credenciais (SQLite em diretório gravável pelo usuário app).
       # Para Postgres/Supabase, defina SUPABASE_DB_URL/DATABASE_URL no painel.
       - key: CREDENTIAL_DB_PATH
