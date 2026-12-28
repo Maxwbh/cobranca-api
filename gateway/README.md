@@ -47,7 +47,7 @@ app/
   registry.py             # roteia provider + resolve credencial no cofre
   core/
     vault.py              # cofre de credenciais por tenant (stateful) — INTERFACE
-    subscriptions.py      # registro de assinantes (callback por tenant) — multi-sistema
+    subscriptions.py      # inscrição de eventos por tenant (/config/webhook-eventos)
     forwarder.py          # push assinado (HMAC) do evento ao consumidor
     credential_store.py   # store dos tokens bapi_ (Postgres/Supabase ou SQLite; zero-knowledge)
   clients/

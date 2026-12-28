@@ -191,7 +191,10 @@ Contrato completo: [development/plano-jobs-lote.md](development/plano-jobs-lote.
 - **mTLS + OAuth** — `clients/oauth_mtls.py` concentra os dois bancos; o
   certificado PKCS12 é materializado só em memória.
 - **Webhook de saída** — `X-Signature: sha256=<hmac>`, validado com
-  `hmac.compare_digest` (timing-safe).
+  `hmac.compare_digest` (timing-safe). Destino e segredo (`whsec_`, gerado
+  pela API) vêm da inscrição que o próprio consumidor faz em
+  `/config/webhook-eventos`, com o token `bapi_` do tenant; a configuração do
+  serviço não guarda destino de consumidor nenhum.
 
 ---
 

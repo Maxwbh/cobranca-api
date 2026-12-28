@@ -352,7 +352,7 @@ valendo, mesmo sem o proxy que os originou.
 
 **BC-087 é o menos óbvio e o mais importante.** O evento não vai do banco para o
 Consumidor: é *banco → Cobranca-API → Consumidor*, com `resolve_callback`
-achando o dono do tenant e `forward_event` assinando em HMAC-SHA256. As três
+lendo a inscrição do tenant (`/config/webhook-eventos`, BC-102) e `forward_event` assinando em HMAC-SHA256. As três
 peças já existem — muda só o `service` no cadastro —, mas nenhuma foi exercitada
 com `CHECKOUT`.
 

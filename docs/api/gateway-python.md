@@ -1090,10 +1090,11 @@ curl -s -X POST $GW/cobranca -H 'Content-Type: application/json' -d '{
 
 ```text
 1. POST /credenciais            → guarda o bapi_ (por tenant+banco)
-2. POST /cobranca | POST /pix   → emite (Bearer bapi_)
-3. Banco notifica /webhooks/c6/{tenant} → push assinado ao seu sistema
-4. GET /conciliacao/recebiveis  → bate o financeiro
-5. DELETE /credenciais          → rotação/revogação quando precisar
+2. PUT /config/webhook-eventos  → inscreve a URL do seu sistema; guarde o whsec_
+3. POST /cobranca | POST /pix   → emite (Bearer bapi_)
+4. Banco notifica /webhooks/c6/{tenant} → push assinado à URL do passo 2
+5. GET /conciliacao/recebiveis  → bate o financeiro
+6. DELETE /credenciais          → rotação/revogação quando precisar
 ```
 
 Configuração completa (envs) no [guia de deploy](../deploy.md);
