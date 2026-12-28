@@ -191,7 +191,10 @@ Contrato completo: [development/plano-jobs-lote.md](development/plano-jobs-lote.
 - **mTLS + OAuth** — `clients/oauth_mtls.py` concentra os dois bancos; o
   certificado PKCS12 é materializado só em memória.
 - **Webhook de saída** — `X-Signature: sha256=<hmac>`, validado com
-  `hmac.compare_digest` (timing-safe).
+  `hmac.compare_digest` (timing-safe). Destino e segredo (`whsec_`, gerado
+  pela API) vêm da inscrição que o próprio consumidor faz em
+  `/config/webhook-eventos`, com o token `bapi_` do tenant; a configuração do
+  serviço não guarda destino de consumidor nenhum.
 
 ---
 
@@ -221,7 +224,7 @@ postman/               # requests com IDs de rastreabilidade (BC-xxx)
 | Processos no container | 1 |
 | Providers REST | 4 (C6, Sicoob, Inter, Itaú) |
 | Bancos no caminho offline | 19 |
-| Rotas online (`/docs`) | 70 |
+| Rotas online (`/docs`) | 75 |
 
 <!--
 Quatro linhas saíram desta tabela: módulos, linhas de código, total de testes e

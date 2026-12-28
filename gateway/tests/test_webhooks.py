@@ -1,6 +1,6 @@
 import pytest
 
-from app.core import outbox
+from app.core import outbox, subscriptions
 
 
 # --- normalização (modo aberto, declarado) ----------------------------------------
@@ -68,8 +68,7 @@ def test_webhook_c6_pix_automatico_normaliza(client, webhook_aberto):
 
 
 def test_webhook_por_tenant_roteia_para_o_consumidor_dono(client, webhook_aberto, monkeypatch):
-    monkeypatch.setenv("SUB__sistemaA__URL", "https://sistema-1.test/hook")
-    monkeypatch.setenv("SUB__sistemaA__SECRET", "segA")
+    subscriptions.get_inscricoes().gravar("sistemaA", "https://sistema-1.test/hook", "segA")
     destino = {}
 
     def fake_forward(event, *, url=None, secret=None):
@@ -257,16 +256,15 @@ def test_confirmacao_desligavel(client, webhook_aberto, monkeypatch):
 
 def test_push_que_falha_marca_pendente_de_entrega(client, webhook_aberto, monkeypatch):
     """`pendente_de_entrega` distingue "ninguém quis" de "vai sair de novo"."""
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumidor.test/hook")
+    subscriptions.get_inscricoes().gravar("sistemaA", "https://consumidor.test/hook", "seg")
     monkeypatch.setattr("app.routers.webhooks.forward_event", lambda e, **kw: False)
 
-    d = client.post("/webhooks/c6", json={"id": "C6-P", "status": "REGISTERED"}).json()
+    d = client.post("/webhooks/c6/sistemaA", json={"id": "C6-P", "status": "REGISTERED"}).json()
     assert d["pendente_de_entrega"] is True
 
 
 def test_sem_consumidor_configurado_nao_marca_pendencia(client, webhook_aberto, monkeypatch):
     """Sem destino não há o que entregar — não é pendência."""
-    monkeypatch.delenv("EVENT_WEBHOOK_URL", raising=False)
     d = client.post("/webhooks/c6", json={"id": "C6-Q", "status": "REGISTERED"}).json()
     assert d["pendente_de_entrega"] is None
     assert outbox.get_outbox().contar(outbox.PENDENTE) == 0

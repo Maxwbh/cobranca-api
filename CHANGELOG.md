@@ -16,7 +16,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Removido
+- **⚠️ Destino de eventos por variável de ambiente.** `EVENT_WEBHOOK_URL`/`EVENT_WEBHOOK_SECRET` e `SUB__<tenant>__URL`/`SECRET` deixam de valer: a API não guarda mais o destino de consumidor nenhum na própria configuração. O destino global recebia os eventos de qualquer tenant sem destino próprio, inclusive os de outro consumidor. **Antes de atualizar**, cada consumidor se inscreve em `PUT /config/webhook-eventos` (abaixo) e passa a validar o HMAC com o `secret` devolvido; depois, as variáveis saem do serviço.
+
 ### Adicionado
+- **`/config/webhook-eventos`**: o consumidor inscreve a URL que recebe os eventos do tenant dele, com o token `bapi_` daquele tenant (`PUT`, `GET`, `DELETE`). O segredo do HMAC é gerado pela API e devolvido uma vez só; `POST …/segredo` gera outro, e `POST …/teste` manda um `ping` assinado. Sem inscrição, os eventos do tenant não vão para ninguém.
 - **`motivos` no retorno CNAB**: o porquê da ocorrência (o que o banco recusou numa entrada rejeitada), em códigos como o banco gravou, sempre em lista. A chave só vem quando o arquivo traz motivo. No CSV, coluna *Motivos*. Posição e tabela por banco em [motivos do retorno](https://maxwbh.github.io/cobranca-api/api/motivos-do-retorno.html).
 
 ### Alterado

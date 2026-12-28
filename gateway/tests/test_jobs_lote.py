@@ -5,6 +5,8 @@ import json
 
 import pytest
 
+from app.core import subscriptions
+
 from app.core import job_store as js
 
 DADOS_BB = {
@@ -207,8 +209,7 @@ def test_webhook_de_conclusao_com_assinatura(client, monkeypatch):
         return True
 
     monkeypatch.setattr("app.routers.jobs.forward_event", fake_forward)
-    monkeypatch.setenv("SUB__empresa1__URL", "https://consumidor.exemplo/webhook")
-    monkeypatch.setenv("SUB__empresa1__SECRET", "s3cr3t")
+    subscriptions.get_inscricoes().gravar("empresa1", "https://consumidor.exemplo/webhook", "s3cr3t")
 
     job_id = client.post("/jobs/boletos", json={
         "tenant_id": "empresa1",
@@ -230,8 +231,6 @@ def test_sem_callback_do_tenant_nao_ha_push(client, monkeypatch):
     enviados = []
     monkeypatch.setattr("app.routers.jobs.forward_event",
                         lambda e, **kw: enviados.append(e) or True)
-    monkeypatch.delenv("SUB__empresa1__URL", raising=False)
-    monkeypatch.delenv("EVENT_WEBHOOK_URL", raising=False)
     client.post("/jobs/boletos", json={"tenant_id": "empresa1", "boletos": [DADOS_BB]})
     assert enviados == []
 
@@ -241,7 +240,7 @@ def test_falha_no_push_nao_derruba_o_job(client, monkeypatch):
         raise RuntimeError("consumidor fora do ar")
 
     monkeypatch.setattr("app.routers.jobs.forward_event", explode)
-    monkeypatch.setenv("SUB__empresa1__URL", "https://consumidor.exemplo/webhook")
+    subscriptions.get_inscricoes().gravar("empresa1", "https://consumidor.exemplo/webhook", "s3cr3t")
     job_id = client.post("/jobs/boletos",
                          json={"tenant_id": "empresa1", "boletos": [DADOS_BB]}).json()["job_id"]
     j = client.get(f"/jobs/boletos/{job_id}", params={"tenant_id": "empresa1"}).json()

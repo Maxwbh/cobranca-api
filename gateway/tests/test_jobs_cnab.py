@@ -8,6 +8,8 @@ import zipfile
 
 import pytest
 
+from app.core import subscriptions
+
 from app.core import job_store as js
 from app.core import pycob
 
@@ -153,7 +155,7 @@ def test_webhook_e_metricas_do_job_cnab(client, monkeypatch):
     enviados = []
     monkeypatch.setattr("app.routers.jobs.forward_event",
                         lambda e, **kw: enviados.append(e) or True)
-    monkeypatch.setenv("SUB__empresa1__URL", "https://consumidor.exemplo/webhook")
+    subscriptions.get_inscricoes().gravar("empresa1", "https://consumidor.exemplo/webhook", "s3cr3t")
 
     job_id = _cria(client, [{**CAB_BB, "pagamentos": [PAG]}]).json()["job_id"]
     assert enviados and enviados[0]["event"].startswith("job.cnab_remessas.")
