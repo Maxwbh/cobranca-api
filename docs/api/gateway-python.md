@@ -64,38 +64,46 @@ autenticação:
 
 ```bash
 curl http://localhost:8000/bancos
-# → {"ambiente": {"nome": "homologacao", "variavel": "AMBIENTE"},
+# → {"ambiente": {"padrao": "homologacao", "valores": ["homologacao", "producao"],
+#                  "campo": "credentials.ambiente"},
 #    "caminhos": {"on": "API do banco...", "off": "engine pyCobrança..."},
 #    "autenticacao_api": {...},
 #    "bancos": [
 #      {"id": "c6", "codigo_banco": "336", "tipo": "rest",
-#       "caminhos": ["on", "off"], "registrado_pronto": true,
-#       "fallback_offline": "banco_c6", "caminho_efetivo": "on",
-#       "flag": "C6_REGISTERED_READY",
-#       "base_url": "https://baas-api-sandbox.c6bank.info",
+#       "caminhos": ["on", "off"],
+#       "enderecos": {"homologacao": "https://baas-api-sandbox.c6bank.info",
+#                     "producao": "https://baas-api.c6bank.info"},
 #       "capacidades": ["boleto", "boleto_alteracao", "boleto_baixa", "boleto_pdf",
 #                       "bolepix", "checkout_cartao", "conciliacao_cartao", "extrato",
 #                       "pix", "pix_automatico", "pix_lote", "pix_recebidos",
 #                       "pix_revisao", "webhook_banco", "webhook_pix_por_chave"]},
 #      {"id": "sicoob", "codigo_banco": "756", "tipo": "rest", ...},
-#      {"id": "inter",  "codigo_banco": "077", "tipo": "rest",
-#       "caminhos": ["on"], "fallback_offline": null, ...},
+#      {"id": "inter",  "codigo_banco": "077", "tipo": "rest", ...},
+#      {"id": "itau",   "codigo_banco": "341", "tipo": "rest",
+#       "enderecos": {"homologacao": null, "producao": "https://api.itau.com.br"}, ...},
 #      {"id": "pycobranca", "tipo": "offline", "bancos_cnab": [19 bancos]}]}
 ```
 
-**`capacidades` fala do banco; os quatro campos novos falam desta instalação.**
-São perguntas diferentes: "o C6 emite boleto registrado?" e "este container vai
-emitir pelo C6?". Enquanto `<BANCO>_REGISTERED_READY` estiver desligado, o
-caminho `on` é **rebaixado para a engine** — `registrado_pronto: false` e
-`caminho_efetivo: "off"` dizem isso antes de o integrador descobrir pelo boleto.
-`fallback_offline: null` (Inter) significa que não há para onde cair.
+**O caminho é de quem chama, no `provider`.** `on` vai **sempre** à API do
+banco (sem credencial, `424` dizendo o que falta); `off` vai sempre à engine.
+Até 12/2026 a variável `<BANCO>_REGISTERED_READY` desligada trocava `on` por
+`off` calada, e o `GET /bancos` precisava de quatro campos (`registrado_pronto`,
+`fallback_offline`, `caminho_efetivo`, `flag`) para confessar isso; agora
+nenhuma variável do serviço muda o caminho, e os campos saíram.
 
-**Produção ou homologação é da instalação, não de quem chama.** `ambiente` diz
-qual é (`AMBIENTE=producao` no serviço; sem a variável, homologação), e
-`base_url` diz para onde aquele banco é chamado. Em homologação, C6, Sicoob e
-Inter vão ao sandbox, e o Itaú, sem sandbox conhecido, vem com `base_url: null`
-e é recusado com `422` — nunca desviado para a produção. O sistema consumidor
-não precisa (nem consegue) escolher o ambiente: basta conferir aqui.
+**Produção ou homologação é da credencial, não da instalação.** Vem no campo
+`ambiente` (`homologacao` | `producao`) do `POST /credenciais`, ou como
+`"ambiente"` dentro de `credentials` no corpo ou em `X-Bank-Credentials` (no
+cofre, `VAULT__<tenant>__<banco>__ambiente`). Sem ele, homologação: os bancos são
+chamados no sandbox. Valor desconhecido é `422`. `enderecos` diz para onde cada
+banco é chamado em cada ambiente; o Itaú, sem sandbox conhecido, vem com
+`homologacao: null`, e credencial de homologação dele é recusada com `422` —
+nunca desviada para a produção. Até 12/2026 quem decidia era a variável
+`AMBIENTE` do serviço, igual para todos os consumidores; ela não é lida mais.
+
+O caminho `off` não depende de ambiente: a engine roda dentro do serviço e não
+chama banco. O que torna um boleto offline "de verdade" são os dados do
+convênio no `account_config`.
 
 Antes de chamar qualquer operação, o sistema consumidor pode checar se o banco
 do tenant suporta a capacidade. Nem todo banco faz tudo, e as diferenças são
@@ -114,8 +122,8 @@ reais:
 | Checkout de cartão | ✅ | — | — | — |
 | Conciliação de adquirência (C6 Pay) | ✅ | — | — | — |
 
-² **Itaú é esqueleto**, desligado por padrão (`ITAU_REGISTERED_READY`): sem a
-flag, `provider=itau` emite pela engine offline, que tem o layout 341. Pix e
+² **Itaú `on` é esqueleto**: paths e payload ainda não confirmados. Para
+emitir o 341 hoje, `provider=off&banco=itau` (a engine tem o layout 341). Pix e
 webhook ficam de fora até o contrato ser confirmado — ver
 [itau-rest.md](../development/itau-rest.md).
 
@@ -311,9 +319,9 @@ curl -X DELETE http://localhost:8000/credenciais \
 ## 🧾 Cobrança (boleto)
 
 ### `POST /cobranca`
-Registra a cobrança. Com `provider=on&banco=c6` (e `C6_REGISTERED_READY=true`)
-usa a API REST do banco; senão renderiza offline na engine pyCobrança, no mesmo
-processo. `provider=off&banco=<qualquer um dos 18>` vai direto à engine.
+Registra a cobrança. Com `provider=on&banco=c6` usa a API REST do banco, sempre
+(sem credencial, `424`); com `provider=off&banco=<qualquer um dos 18>` renderiza
+na engine pyCobrança, no mesmo processo, sem chamar banco.
 
 ```jsonc
 {"provider": "on",  "banco": "c6"}     // API do C6
@@ -1003,8 +1011,8 @@ TOKEN=$(curl -s -X POST $GW/credenciais -H 'Content-Type: application/json' -d '
   "credentials": {"client_id": "<client_id do portal>",
                    "access_token": "<token estático do portal>"}
 }' | jq -r .token)
-# produção: troque access_token por client_secret + pfx_base64/pfx_password,
-# numa instalação com AMBIENTE=producao (sem ela, a API chama o sandbox)
+# produção: troque access_token por client_secret + pfx_base64/pfx_password
+# e cadastre com "ambiente": "producao" (sem ele, a API chama o sandbox)
 
 # 2. Boleto v3 (numeroCliente/codigoModalidade da cooperativa)
 curl -s -X POST $GW/cobranca -H "Authorization: Bearer $TOKEN" \

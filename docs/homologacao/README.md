@@ -333,10 +333,10 @@ manual no internet banking.
 
 ## Depois da aprovação
 
-- [ ] `C6_REGISTERED_READY=true`
-- [ ] `AMBIENTE=producao` na instalação de produção — leva a base `baas-api.c6bank.info` e a carteira **15**
-- [ ] `GET /bancos` mostrando `ambiente.nome = producao` e a `base_url` de produção
-- [ ] Credenciais de produção no cofre (`VAULT__<tenant>__c6__*`)
+- [ ] Credencial de produção cadastrada com `ambiente=producao` (`POST /credenciais` com `"ambiente": "producao"`, ou `VAULT__<tenant>__c6__ambiente=producao` no cofre) — leva a base `baas-api.c6bank.info` e a carteira **15**
+- [ ] `GET /credenciais` com o token mostrando `ambiente: producao`
+- [ ] `GET /bancos` → `enderecos.producao` do C6 = `https://baas-api.c6bank.info`
+- [ ] Emissão com `provider=on&banco=c6` (`off` vai à engine, não ao banco)
 - [ ] Reexecutar o smoke da coleção Postman contra produção
 
 > Conta **PJ** no mesmo CNPJ inscrito no Portal do Desenvolvedor. MEI não é

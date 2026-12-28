@@ -261,32 +261,36 @@ def test_sem_dado_para_decidir_o_veredito_e_nulo(cn, base):
     assert certificado.ambiente_confere(certificado.descrever({"cert_pem": cert}), base) is None
 
 
-def test_o_cadastro_avisa_o_ambiente_trocado(client, monkeypatch):
-    """Ponta a ponta: o `POST /credenciais` responde `ambiente_confere: false`
-    ANTES de qualquer ida ao banco — que é onde a informação servia para algo."""
-    monkeypatch.setenv("C6_BASE_URL", "https://baas-api-sandbox.c6bank.info")
+def test_o_cadastro_recusa_o_ambiente_trocado(client):
+    """Ponta a ponta: certificado de PRODUÇÃO numa credencial de homologação
+    (o padrão) é recusado no `POST /credenciais`, ANTES de qualquer ida ao
+    banco — onde ia virar um `403 mTLS` lido como credencial inválida."""
     cert, chave = _par(CN_PRODUCAO)
-    r = client.post("/credenciais", json={
-        "tenant_id": "empresa1", "provider": "c6",
-        "credentials": {"client_id": "x", "client_secret": SEGREDO,
-                        "cert_pem": cert, "key_pem": chave}})
+    corpo = {"tenant_id": "empresa1", "provider": "c6",
+             "credentials": {"client_id": "x", "client_secret": SEGREDO,
+                             "cert_pem": cert, "key_pem": chave}}
+    r = client.post("/credenciais", json=corpo)
+    assert r.status_code == 422, r.text
+    assert "baas-api.c6bank.info" in r.text and "homologacao" in r.text
+    assert SEGREDO not in r.text
+
+    # Declarado o ambiente do certificado, passa — e o diagnóstico confere.
+    r = client.post("/credenciais", json={**corpo, "ambiente": "producao"})
     assert r.status_code == 201, r.text
+    assert r.json()["ambiente"] == "producao"
     c = r.json()["certificado"]
-    assert c["ambiente_confere"] is False
-    assert c["host"] == "baas-api.c6bank.info"
-    assert c["base_em_uso"] == "https://baas-api-sandbox.c6bank.info"
-    assert c["situacao"] == "ok"          # o certificado em si está bom...
-    assert c["par_confere"] is True       # ...e o par também: só o ambiente é outro
+    assert c["ambiente_confere"] is True
+    assert c["base_em_uso"] == "https://baas-api.c6bank.info"
+    assert c["par_confere"] is True
 
 
-def test_a_base_e_lida_na_chamada_e_nao_no_import(client, monkeypatch):
-    """Quem aponta o serviço para o sandbox mexe no ambiente. Congelada no
-    import, a resposta descreveria um destino diferente do que o cliente HTTP
-    usaria — um diagnóstico que mente é pior que nenhum."""
+def test_a_base_e_a_do_ambiente_da_credencial(client, monkeypatch):
+    """A base comparada com o CN é a do ambiente que a credencial declara — e
+    variável do serviço nenhuma a desvia (`C6_BASE_URL` deixou de valer)."""
     from app.registry import base_do_banco
-    monkeypatch.setenv("C6_BASE_URL", "https://baas-api.c6bank.info")
-    assert base_do_banco("c6") == "https://baas-api.c6bank.info"
-    monkeypatch.setenv("C6_BASE_URL", "https://baas-api-sandbox.c6bank.info")
+    monkeypatch.setenv("C6_BASE_URL", "https://outro.exemplo")
+    assert base_do_banco("c6", "producao") == "https://baas-api.c6bank.info"
+    assert base_do_banco("c6", "homologacao") == "https://baas-api-sandbox.c6bank.info"
     assert base_do_banco("c6") == "https://baas-api-sandbox.c6bank.info"
 
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cobranca-API",
-    "description": "Servicio único de cobranza **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter** 077 · **Itaú** 341) **y 19 OFF** mediante la engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) embebida.\n\nItaú entra con el provider REST implementado y **apagado por defecto** (`ITAU_REGISTERED_READY`): sin la flag, emite por la engine, que tiene el layout 341. `GET /bancos` dice qué hace **esta instalación** con cada uno.\n\n**Dos ejes, dos campos:** `provider` es el **camino** — `on` (API del banco) u `off` (engine pyCobrança) — y `banco` es la **institución** (`c6`, `sicoob`, `itau`, `banco_brasil`…). Cambiar de camino es cambiar `provider`; el `banco` queda. El nombre del banco en `provider` (`provider=c6`) sigue aceptado como **alias heredado** y sale en la 4.0.0.\n\n**No todo banco hace todo** — y eso es dato, no párrafo: `GET /bancos` devuelve las capacidades por **introspección de las clases de provider**, así que la lista no puede envejecer. Dice también qué hace **esta instalación** con cada banco (`registrado_pronto`, `fallback_offline`, `caminho_efetivo`) — capacidad del banco y camino de la instalación son cosas distintas. Pedirle al banco algo que no ofrece responde `422` diciendo **adónde ir**, nunca `500`.\n\n**Superficie offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sin banco online, generada **nativamente** por pyCobrança en el propio proceso (sin sidecar) y sin autenticación — documentación propia en [**Swagger Offline → `/api/docs`**](./offline.html) ([spec](./openapi-offline.yaml)).\n\n**Producto standalone** consumido por múltiples sistemas; alcance por `tenant_id`. **Instalación en una línea** — imagen lista publicada en cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`. Documentación completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\n### Emisión en lote — qué camino usar\n\n| Volumen | Camino | Qué devuelve |\n|---|---|---|\n| hasta **200** | `POST /api/boleto/multi` | **un PDF** con el lote (sincrónico) |\n| hasta **200** | `POST /jobs/boletos` | **202 + `job_id`**: artefactos, estado y webhook |\n| más de 200 | dividir en jobs de hasta 200 | ambos responden **413** por encima del tope |\n\n`LOTE_MAX_ITENS` y `JOB_MAX_ITENS` (default **200**) limitan los **dos** caminos. El límite protege **memoria** — el PDF del lote se monta en RAM —, no tiempo: el costo por boleto es el mismo lote a lote.\n\n**Referencia medida** (HML, free tier, engine offline): ~**65 ms por boleto**, estable de 50 a 200 ítems — 100 boletos ≈ 7 s, 200 ≈ 14 s. El job **no es más rápido** (misma engine, `BackgroundTasks` en el mismo proceso): devuelve en ~0,4 s en vez de retener la conexión, y entrega estado consultable, artefactos con `sha256` y webhook de conclusión.\n\n**Push de eventos (salida, no es un path de esta API):** al recibir el webhook del banco, el gateway envía el evento normalizado (`WebhookEvent`) por `POST` al consumidor dueño del tenant, firmado en `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. El destino es el que el **consumidor** inscribió en `PUT /config/webhook-eventos` (con el token `bapi_` del tenant); sin inscripción, el evento no va a nadie. No hay destino global en la configuración de la API.\n\n**Respuestas `dict` (passthrough):** las rutas Pix/Pix Automático/extracto/conciliación devuelven el cuerpo del banco tal como vino (estándar BACEN/documentación del banco), sin re-tipado — el contrato es el del banco; el gateway normaliza autenticación, multi-tenant y errores.\n\n### Cómo probar (servicio único)\n\n```bash\n# 1. Las dos superficies en la misma URL\ncurl {base}/health          # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline en PDF (sin credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode 'type=pdf' --data-urlencode 'data={...json del boleto...}' -o boleto.pdf\n\n# 3. Cobranza registrada (tras POST /credenciais -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer bapi_...' \\\n  -H 'Content-Type: application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentación oficial de los bancos:** [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/) · [Pix BACEN](https://bacen.github.io/pix-api/) — guías de integración por banco (incl. catálogo de servicios): [repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).",
+    "description": "Servicio único de cobranza **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter** 077 · **Itaú** 341) **y 19 OFF** mediante la engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) embebida.\n\n**Quien llama decide todo:** el camino en `provider` (`on`/`off`) y el ambiente (`homologacao`/`producao`) en la credencial — ninguna variable del servicio cambia uno ni otro. Itaú `on` es un esqueleto con contrato aún no confirmado; el layout 341 por la engine es `provider=off`. `GET /bancos` dice los caminos y las direcciones de cada banco.\n\n**Dos ejes, dos campos:** `provider` es el **camino** — `on` (API del banco) u `off` (engine pyCobrança) — y `banco` es la **institución** (`c6`, `sicoob`, `itau`, `banco_brasil`…). Cambiar de camino es cambiar `provider`; el `banco` queda. El nombre del banco en `provider` (`provider=c6`) sigue aceptado como **alias heredado** y sale en la 4.0.0.\n\n**No todo banco hace todo** — y eso es dato, no párrafo: `GET /bancos` devuelve las capacidades por **introspección de las clases de provider**, así que la lista no puede envejecer. Dice también la dirección del banco en cada ambiente (`enderecos`). Pedirle al banco algo que no ofrece responde `422` diciendo **adónde ir**, nunca `500`.\n\n**Superficie offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sin banco online, generada **nativamente** por pyCobrança en el propio proceso (sin sidecar) y sin autenticación — documentación propia en [**Swagger Offline → `/api/docs`**](./offline.html) ([spec](./openapi-offline.yaml)).\n\n**Producto standalone** consumido por múltiples sistemas; alcance por `tenant_id`. **Instalación en una línea** — imagen lista publicada en cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`. Documentación completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\n### Emisión en lote — qué camino usar\n\n| Volumen | Camino | Qué devuelve |\n|---|---|---|\n| hasta **200** | `POST /api/boleto/multi` | **un PDF** con el lote (sincrónico) |\n| hasta **200** | `POST /jobs/boletos` | **202 + `job_id`**: artefactos, estado y webhook |\n| más de 200 | dividir en jobs de hasta 200 | ambos responden **413** por encima del tope |\n\n`LOTE_MAX_ITENS` y `JOB_MAX_ITENS` (default **200**) limitan los **dos** caminos. El límite protege **memoria** — el PDF del lote se monta en RAM —, no tiempo: el costo por boleto es el mismo lote a lote.\n\n**Referencia medida** (HML, free tier, engine offline): ~**65 ms por boleto**, estable de 50 a 200 ítems — 100 boletos ≈ 7 s, 200 ≈ 14 s. El job **no es más rápido** (misma engine, `BackgroundTasks` en el mismo proceso): devuelve en ~0,4 s en vez de retener la conexión, y entrega estado consultable, artefactos con `sha256` y webhook de conclusión.\n\n**Push de eventos (salida, no es un path de esta API):** al recibir el webhook del banco, el gateway envía el evento normalizado (`WebhookEvent`) por `POST` al consumidor dueño del tenant, firmado en `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. El destino es el que el **consumidor** inscribió en `PUT /config/webhook-eventos` (con el token `bapi_` del tenant); sin inscripción, el evento no va a nadie. No hay destino global en la configuración de la API.\n\n**Respuestas `dict` (passthrough):** las rutas Pix/Pix Automático/extracto/conciliación devuelven el cuerpo del banco tal como vino (estándar BACEN/documentación del banco), sin re-tipado — el contrato es el del banco; el gateway normaliza autenticación, multi-tenant y errores.\n\n### Cómo probar (servicio único)\n\n```bash\n# 1. Las dos superficies en la misma URL\ncurl {base}/health          # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline en PDF (sin credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode 'type=pdf' --data-urlencode 'data={...json del boleto...}' -o boleto.pdf\n\n# 3. Cobranza registrada (tras POST /credenciais -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer bapi_...' \\\n  -H 'Content-Type: application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentación oficial de los bancos:** [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/) · [Pix BACEN](https://bacen.github.io/pix-api/) — guías de integración por banco (incl. catálogo de servicios): [repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).",
     "contact": {
       "name": "Maxwell da Silva Oliveira — M&S do Brasil",
       "url": "https://msbrasil.inf.br/",
@@ -32,20 +32,27 @@
                   "properties": {
                     "ambiente": {
                       "properties": {
-                        "nome": {
+                        "padrao": {
                           "type": "string",
-                          "enum": [
+                          "example": "homologacao"
+                        },
+                        "valores": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array",
+                          "example": [
                             "homologacao",
                             "producao"
                           ]
                         },
-                        "variavel": {
+                        "campo": {
                           "type": "string",
-                          "example": "AMBIENTE"
+                          "example": "credentials.ambiente"
                         }
                       },
                       "type": "object",
-                      "description": "Producción u homologación — lo decide la instalación (`AMBIENTE=producao`), nunca quien llama. Sin la variable, homologación: los bancos se llaman en el sandbox."
+                      "description": "Producción u homologación — quien decide es quien llama, en el campo `ambiente` de la credencial (`POST /credenciais`, o junto a `credentials` en el cuerpo o en `X-Bank-Credentials`). Sin él, homologación: los bancos se llaman en el sandbox."
                     },
                     "caminhos": {
                       "type": "object",
@@ -95,34 +102,21 @@
                               "off"
                             ]
                           },
-                          "registrado_pronto": {
-                            "type": "boolean",
-                            "description": "La flag de esta instalación está encendida."
-                          },
-                          "caminho_efetivo": {
-                            "type": "string",
-                            "enum": [
-                              "on",
-                              "off"
-                            ],
-                            "description": "**Lo que ocurre de hecho** al pedir `provider=on` ahora. Con la flag apagada y habiendo fallback, pasa a `off` — la llamada responde `201` sin haber pasado por el banco."
-                          },
-                          "fallback_offline": {
-                            "type": "string",
-                            "description": "Slug de la engine usado cuando el `on` se degrada.",
-                            "example": "banco_c6",
-                            "nullable": true
-                          },
-                          "base_url": {
-                            "type": "string",
-                            "description": "Dirección del banco que ESTA instalación usa, en su ambiente (ver `ambiente` arriba). `null` cuando el banco no tiene camino ON o no tiene dirección en este ambiente — Itaú en homologación se rechaza, no se desvía a producción.",
-                            "example": "https://sandbox.sicoob.com.br/sicoob/sandbox",
-                            "nullable": true
-                          },
-                          "flag": {
-                            "type": "string",
-                            "description": "Variable de entorno que enciende el camino `on`.",
-                            "example": "C6_REGISTERED_READY"
+                          "enderecos": {
+                            "properties": {
+                              "homologacao": {
+                                "type": "string",
+                                "example": "https://sandbox.sicoob.com.br/sicoob/sandbox",
+                                "nullable": true
+                              },
+                              "producao": {
+                                "type": "string",
+                                "example": "https://api.sicoob.com.br",
+                                "nullable": true
+                              }
+                            },
+                            "type": "object",
+                            "description": "Dirección del banco en cada ambiente; vale el que declara la credencial (ver `ambiente` arriba). `null` cuando el banco no tiene camino ON o no tiene dirección en ese ambiente — Itaú en homologación se rechaza, no se desvía a producción."
                           },
                           "capacidades": {
                             "items": {
@@ -14710,7 +14704,7 @@
               }
             ],
             "title": "Base Em Uso",
-            "description": "Adónde está apuntado ESTE servidor en aquel banco.",
+            "description": "Adónde van las llamadas con esta credencial, en su ambiente.",
             "examples": [
               "https://baas-api-sandbox.c6bank.info"
             ]
@@ -15574,6 +15568,21 @@
                 "pfx_password": "senha-do-certificado"
               }
             ]
+          },
+          "ambiente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambiente",
+            "description": "`homologacao` o `producao`: **quien llama decide** adónde van las llamadas con este token. Sin el campo, homologación — los bancos se llaman en el sandbox, e Itaú, que no tiene sandbox conocido, se rechaza con `422`. Se guarda cifrado junto a las credenciales. Un certificado de un ambiente registrado en el otro se rechaza con `422`.",
+            "examples": [
+              "producao"
+            ]
           }
         },
         "type": "object",
@@ -15611,6 +15620,15 @@
             "description": "Institución de estas credenciales (eco del request).",
             "examples": [
               "c6"
+            ]
+          },
+          "ambiente": {
+            "type": "string",
+            "title": "Ambiente",
+            "description": "Adónde van las llamadas con este token: `homologacao` (sandbox) o `producao`.",
+            "default": "homologacao",
+            "examples": [
+              "producao"
             ]
           },
           "certificado": {
@@ -16833,7 +16851,7 @@
   "tags": [
     {
       "name": "bancos",
-      "description": "Catálogo de bancos: caminos (`on`/`off`) de cada uno, capacidades reales (introspección), qué hace **esta instalación** (`registrado_pronto`, `fallback_offline`) y el esquema de credenciales por banco. Catálogo completo de servicios por banco (incl. no implementados): [docs del repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development)."
+      "description": "Catálogo de bancos: caminos (`on`/`off`) de cada uno, capacidades reales (introspección), la dirección de cada ambiente (`enderecos`) y el esquema de credenciales por banco. Catálogo completo de servicios por banco (incl. no implementados): [docs del repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development)."
     },
     {
       "name": "credenciais",

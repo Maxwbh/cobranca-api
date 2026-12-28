@@ -203,16 +203,11 @@ def test_webhook_do_inter_normaliza_a_situacao(client, monkeypatch, webhook_aber
 
 # --- fronteira: o fallback offline passou a existir -------------------------------
 
-def test_inter_sem_flag_cai_no_proprio_layout_e_nao_no_de_outro(client, monkeypatch):
-    """O Inter era o único banco `on` sem `off`: a engine não tinha o layout 077,
-    e cair no fallback teria emitido um boleto REGISTRADO NO BANCO ERRADO.
-
-    A pyCobrança 1.1.1 implementou o 077, então o fallback passa a cair no
-    layout **do próprio Inter** — o mesmo que o Itaú já fazia. O que continua
-    valendo é a fronteira: o boleto sai pela engine do Inter ou não sai.
-    """
-    monkeypatch.delenv("INTER_REGISTERED_READY", raising=False)
-    r = client.post("/cobranca", json=_corpo(tenant_id="fantasma"))
+def test_inter_off_usa_o_proprio_layout_e_nao_o_de_outro(client):
+    """`off` + `banco=inter` sai no layout **do próprio Inter** (077, desde a
+    pyCobrança 1.1.1): o boleto sai pela engine do Inter ou não sai."""
+    r = client.post("/cobranca", json=_corpo(tenant_id="fantasma", provider="off",
+                                              banco="inter"))
     assert r.status_code == 201, r.text
     # tenant fantasma não tem conta configurada: a engine recusa, e o que volta
     # são os erros do layout DO INTER — a carteira 110 é dele, e de mais nenhum.

@@ -226,4 +226,5 @@ dialeto BACEN?
 - [ ] Confirmar se o link aceita **débito**, além de crédito (o C6 aceita)
 - [ ] Habilitar `CREDIT_CARD` no link (aprovação via `partnerships@btgpactual.com`)
 - [ ] Levantar caminhos e payloads exatos na referência oficial
-- [ ] Validar no sandbox (Wiremock) → homologação → ligar `BTG_REGISTERED_READY`
+- [ ] Endereços de homologação e produção na tabela de `core/ambiente.py`
+- [ ] Validar no sandbox (Wiremock) → homologação → produção com credencial de `"ambiente": "producao"`

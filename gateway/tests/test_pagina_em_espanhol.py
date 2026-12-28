@@ -75,7 +75,7 @@ def test_o_glossario_nao_inventa_campo():
     #: valores e o que a página cita de outro contexto. Lista fechada, de
     #: propósito: palavra nova em crase tem de ser acrescentada aqui à mão, e é
     #: aí que alguém olha.
-    nao_sao_campos = {"tenant_id", "moderno"}
+    nao_sao_campos = {"tenant_id", "moderno", "ambiente", "on"}
     sobram = sorted(c for c in _campos_na_pagina()
                     if c not in campos and c not in nao_sao_campos)
     assert not sobram, (
@@ -172,11 +172,13 @@ def test_a_doc_tecnica_em_portugues_tambem_leva_ate_a_pagina():
 
 @pytest.mark.parametrize("pagina", ["index.md", "comercial.md"])
 def test_quatro_bancos_online_vem_com_a_salvedade_do_itau(pagina):
-    """"4 bancos online" sem dizer que o Itaú nasce desligado promete mais do
-    que a instalação entrega. A mesma nota que o README principal tem."""
+    """"4 bancos online" sem dizer que o Itaú online é esqueleto promete mais
+    do que a instalação entrega. A mesma nota que o README principal tem: o 341
+    de hoje sai com `provider=off`."""
     texto = (RAIZ / "docs" / "es" / pagina).read_text(encoding="utf-8")
     assert "4 bancos" in texto or "4 online" in texto, f"{pagina}: a contagem de bancos online sumiu"
-    assert "ITAU_REGISTERED_READY" in texto, f"{pagina} fala em quatro bancos online sem a salvedade do Itaú"
+    assert "esqueleto" in texto and "provider=off" in texto, (
+        f"{pagina} fala em quatro bancos online sem a salvedade do Itaú")
 
 
 def test_a_pagina_diz_o_que_esta_em_espanhol_e_o_que_nao():

@@ -125,6 +125,12 @@ segredo funciona — apenas com as falhas esperadas.
 
 Outros ambientes: `COB_ENV_FILE=postman/local.postman_environment.json`.
 
+O environment do Postman escolhe **para qual instância** a coleção aponta
+(`base_url`), não o ambiente do banco. Esse é da credencial: os
+`POST /credenciais` da coleção não mandam `ambiente`, e por isso valem como
+homologação (sandbox). Contra a produção de um banco, acrescente
+`"ambiente": "producao"` ao corpo.
+
 ## Executar direto com newman
 
 ```bash
@@ -176,7 +182,7 @@ segue valendo como apelido; é o que a maior parte da coleção usa, de propósi
 
 | Request | O que fixa |
 |---|---|
-| `BC-004` | o catálogo responde `caminhos`, e cada banco REST diz `registrado_pronto`, `fallback_offline` e `caminho_efetivo` |
+| `BC-004` | o catálogo responde `caminhos` e `ambiente` (padrão `homologacao`, vindo de `credentials.ambiente`), e cada banco REST diz `enderecos` por ambiente — o Itaú com `homologacao: null`. Até 12/2026 eram `registrado_pronto`, `fallback_offline` e `caminho_efetivo`, que saíram |
 | `BC-090` | mesma emissão do `BC-018`, na forma nova (`provider=off` + `banco`) — se as duas divergirem, a migração quebra quem já integrou |
 | `NEG-008` | `on` em banco sem API REST → `422` com a lista de quem tem |
 | `BC-092/093` | coleção e sumário no Inter — `provider=inter` com token próprio (`bapi_token_inter`, do `BC-094`), porque a auth da coleção aponta para o banco ativo |

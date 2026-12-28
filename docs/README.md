@@ -62,9 +62,9 @@ gera o documento localmente, sem banco e sem credencial.
 | **Jobs** | `/jobs/*` | Lote assíncrono: boletos e remessas CNAB, com artefatos e webhook | — |
 | **Webhooks** | `/config/webhook-*`, `/webhooks/*` | Cadastro da URL no banco e recepção das notificações, com repasse assinado | C6, Inter · Pix por chave em todos |
 
-> ¹ O Itaú tem provider escrito e nasce **desligado** por `ITAU_REGISTERED_READY`: sem a
-> flag, `banco=itau` emite pela engine, que tem o layout 341. O payload de emissão
-> ainda depende do catálogo do banco, que exige login.
+> ¹ O Itaú tem provider escrito, mas o `on` é **esqueleto**: o payload de emissão
+> ainda depende do catálogo do banco, que exige login. Para emitir o 341 hoje,
+> `provider=off&banco=itau` — a engine tem o layout 341.
 >
 > A coluna acima é reprodução. A **fonte** é `GET /bancos`, que introspecta as
 > classes de provider — pedir ao banco o que ele não oferece responde `422`

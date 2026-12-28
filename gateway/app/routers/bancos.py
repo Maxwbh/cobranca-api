@@ -13,7 +13,7 @@ from app.providers.inter import InterProvider
 from app.providers.itau import ItauProvider
 from app.providers.sicoob import SicoobProvider
 from app.core import ambiente
-from app.registry import _REST_POR_BANCO, _SLUG_ENGINE, base_do_banco, registered_ready
+from app.registry import _REST_POR_BANCO, _SLUG_ENGINE, base_do_banco
 from app.routers._capacidades import disponivel, implementa, nao_confirmadas
 from app.schemas import Banco
 
@@ -145,32 +145,28 @@ def _capacidades(klass: type, banco: str | None = None) -> list[str]:
 
 
 def _caminho_do_banco(banco: Banco) -> dict:
-    """O que ESTA instalação faz com o banco — não o que o banco sabe fazer.
+    """Caminhos do banco e para onde cada ambiente chama.
 
-    `capacidades` responde pela API do banco; não respondia pela instalação. Com
-    `<BANCO>_REGISTERED_READY` desligado, `provider=on` é rebaixado para a
-    engine em silêncio, e quem consultava o catálogo via "boleto" e concluía
-    "registrado no banco". Estes dois campos são a diferença entre as duas
-    frases.
+    O caminho é o que o chamador pede no `provider`, e nada o troca: até
+    12/2026 uma variável desta instalação (`<BANCO>_REGISTERED_READY`)
+    desligada rebaixava `on` para a engine em silêncio, e este catálogo
+    precisava de quatro campos para confessar isso.
     """
-    pronto = registered_ready(banco)
     fallback = _SLUG_ENGINE.get(banco)
     return {
         "caminhos": (["on"] if banco in _REST_POR_BANCO else []) + (["off"] if fallback else []),
-        "registrado_pronto": pronto,
-        "fallback_offline": fallback,
-        "caminho_efetivo": "on" if pronto else ("off" if fallback else "on"),
-        "flag": f"{banco.value.upper()}_REGISTERED_READY",
         # Capacidade cujo dialeto o provider herda e que ninguém confirmou NESTE
         # banco: some de `capacidades` e aparece aqui, com a variável que a
         # libera. Sai vazio quando não há nenhuma — que é o caso hoje. Fica em
         # `_caminho_do_banco` porque vale para todos, e pendurar na entrada de um
         # banco só foi o que fez o campo faltar nos outros três.
         "capacidades_nao_confirmadas": nao_confirmadas(banco.value),
-        # Para onde ESTA instalação manda as chamadas do banco, no ambiente dela.
-        # `null`: o banco não tem caminho ON, ou não tem endereço neste ambiente
-        # (o Itaú em homologação) — e aí a chamada é recusada, não desviada.
-        "base_url": base_do_banco(banco.value),
+        # Para onde as chamadas do banco vão em cada ambiente — o ambiente é o
+        # que a credencial declara. `null`: o banco não tem endereço nesse
+        # ambiente (o Itaú em homologação), e aí a chamada é recusada, não
+        # desviada para a produção.
+        "enderecos": {amb: base_do_banco(banco.value, amb)
+                      for amb in (ambiente.HOMOLOGACAO, ambiente.PRODUCAO)},
     }
 
 
@@ -194,24 +190,16 @@ _SCHEMA_BANCO = {
                                     "não há layout offline dele, e cair na engine emitiria "
                                     "um boleto de outro banco.",
                      "example": ["on", "off"]},
-        "registrado_pronto": {"type": "boolean",
-                              "description": "A flag desta instalação está ligada."},
-        "caminho_efetivo": {"type": "string", "enum": ["on", "off"],
-                            "description": "**O que acontece de fato** ao pedir `provider=on` "
-                                           "agora. Com a flag desligada e havendo fallback, "
-                                           "vira `off` — a chamada responde `201` sem ter "
-                                           "passado pelo banco."},
-        "fallback_offline": {"type": "string", "nullable": True,
-                             "description": "Slug da engine usado quando o `on` é rebaixado.",
-                             "example": "banco_c6"},
-        "base_url": {"type": "string", "nullable": True,
-                     "description": "Endereço do banco que ESTA instalação usa, no ambiente dela "
-                                    "(ver `ambiente` no topo). `null` quando o banco não tem "
-                                    "caminho ON ou não tem endereço neste ambiente — o Itaú em "
-                                    "homologação é recusado, não desviado para a produção.",
-                     "example": "https://sandbox.sicoob.com.br/sicoob/sandbox"},
-        "flag": {"type": "string", "description": "Variável de ambiente que liga o caminho `on`.",
-                 "example": "C6_REGISTERED_READY"},
+        "enderecos": {"type": "object",
+                      "description": "Endereço do banco em cada ambiente; vale o que a credencial "
+                                     "declara (ver `ambiente` no topo). `null` quando o banco não "
+                                     "tem caminho ON ou não tem endereço naquele ambiente — o Itaú "
+                                     "em homologação é recusado, não desviado para a produção.",
+                      "properties": {
+                          "homologacao": {"type": "string", "nullable": True,
+                                          "example": "https://sandbox.sicoob.com.br/sicoob/sandbox"},
+                          "producao": {"type": "string", "nullable": True,
+                                       "example": "https://api.sicoob.com.br"}}},
         "capacidades": {"type": "array", "items": {"type": "string"},
                         "description": "Introspectadas das classes de provider — método "
                                        "sobrescrito = capacidade real, então a lista não "
@@ -244,11 +232,14 @@ _SCHEMA_CATALOGO = {
     "type": "object",
     "properties": {
         "ambiente": {"type": "object",
-                     "description": "Produção ou homologação — decidido pela instalação "
-                                    "(`AMBIENTE=producao`), nunca por quem chama. Sem a variável, "
+                     "description": "Produção ou homologação — quem decide é o chamador, no campo "
+                                    "`ambiente` da credencial (`POST /credenciais`, ou junto de "
+                                    "`credentials` no corpo ou em `X-Bank-Credentials`). Sem ele, "
                                     "homologação: os bancos são chamados no sandbox.",
-                     "properties": {"nome": {"type": "string", "enum": ["homologacao", "producao"]},
-                                    "variavel": {"type": "string", "example": "AMBIENTE"}}},
+                     "properties": {"padrao": {"type": "string", "example": "homologacao"},
+                                    "valores": {"type": "array", "items": {"type": "string"},
+                                                "example": ["homologacao", "producao"]},
+                                    "campo": {"type": "string", "example": "credentials.ambiente"}}},
         "caminhos": {"type": "object", "description": "O que `on` e `off` significam, e o apelido legado."},
         "autenticacao_api": {"type": "object", "description": "Como autenticar — igual para todos os bancos."},
         "bancos": {"type": "array", "items": _SCHEMA_BANCO},
@@ -271,7 +262,9 @@ def listar() -> dict:
     Os campos que decidem integração estão descritos no schema da resposta.
     """
     return {
-        "ambiente": {"nome": ambiente.ambiente(), "variavel": "AMBIENTE"},
+        "ambiente": {"padrao": ambiente.HOMOLOGACAO,
+                     "valores": [ambiente.HOMOLOGACAO, ambiente.PRODUCAO],
+                     "campo": "credentials.ambiente"},
         "caminhos": _CAMINHOS,
         "autenticacao_api": _MECANISMO_API,
         "bancos": [
@@ -322,9 +315,8 @@ def listar() -> dict:
                 "sandbox": "sem mTLS e fora do OAuth 2.0 — o dialeto do sandbox NÃO é o de produção",
                 "documentacao": "docs/development/itau-rest.md",
                 "observacao": ("ESQUELETO: paths e payload ainda não confirmados (catálogo exige "
-                               "login) e o provider fica desligado até ITAU_REGISTERED_READY — "
-                               "sem a flag, provider=itau emite pela engine, que tem o layout 341. "
-                               "O banco não devolve PDF: quem renderiza é a engine"),
+                               "login). Para emitir o 341 sem depender disso, use provider=off, "
+                               "pela engine. O banco não devolve PDF: quem renderiza é a engine"),
             },
             {
                 "caminhos": ["off"],

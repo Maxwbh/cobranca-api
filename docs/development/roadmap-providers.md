@@ -70,7 +70,7 @@ bancos integrados e não existe aqui.
 | C6 Bank (336) | Banco REST | boleto, Pix, Bolepix, extrato, conciliação, checkout, Pix Automático — **validado sandbox**, ponta a ponta |
 | Sicoob (756) | Banco REST | boleto v3, Pix, extrato, Pix Automático — sandbox é **mock de schema**: valida contrato, não comportamento |
 | Banco Inter (077) | Banco REST | boleto híbrido (QR Pix no mesmo documento), Pix, extrato, webhook — **validado sandbox**, 13 casos em 2xx, zero falhas |
-| **Itaú (341)** | Banco REST | **esqueleto**: emissão, instrução e consulta escritas com paths e payload **a confirmar** (o catálogo exige login). **Desligado** por `ITAU_REGISTERED_READY` — sem a flag, `banco=itau` emite pela engine, que tem o layout 341. Não devolve PDF, e **não tem Pix Automático**: as rotas respondem `422` |
+| **Itaú (341)** | Banco REST | **esqueleto**: emissão, instrução e consulta escritas com paths e payload **a confirmar** (o catálogo exige login). Para emitir o 341 hoje, `provider=off&banco=itau` — a engine tem o layout 341. Não devolve PDF, e **não tem Pix Automático**: as rotas respondem `422` |
 | 19 bancos CNAB | Offline | via engine pyCobrança |
 
 ### 🎯 Fase 1 — Bancos self-service (próximos)
@@ -199,10 +199,12 @@ critério; entram quando existir cliente que nenhum banco integrado atenda.
 7. ☐ Cobertura na coleção Postman (`python postman/check_coverage.py` = 100%) e
    Swagger publicado em dia (`scripts/gerar-swagger-estatico.py --conferir`) —
    os dois são guardas de CI e reprovam o PR.
-8. ☐ Validar no sandbox oficial → homologação → ligar `<BANCO>_REGISTERED_READY`.
-   **Antes da flag, `provider=on` cai na engine em silêncio** — é a proteção que
-   C6, Sicoob e Itaú tiveram, e é o que o `GET /bancos` reporta em
-   `registrado_pronto`.
+8. ☐ Endereços de homologação e produção na tabela de `core/ambiente.py` (saem
+   em `GET /bancos` → `enderecos`; `null` onde o banco não tem o ambiente) →
+   validar no sandbox oficial → homologação → produção com credencial de
+   `"ambiente": "producao"`. Não há flag: `provider=on` vai ao banco desde o
+   primeiro dia. Até 12/2026 havia `<BANCO>_REGISTERED_READY`, que fazia o `on`
+   cair na engine em silêncio; a proteção virou o chamador escolher `off`.
 
 Referência das APIs oficiais: cada doc de provider linka o portal do banco/PSP
 (as specs **não** são versionadas neste repo — ver o padrão na seção "Onde

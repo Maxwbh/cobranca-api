@@ -51,13 +51,16 @@ if FALTANDO:
     sys.exit(f"faltam credenciais no ambiente: {', '.join(FALTANDO)}")
 
 TENANT = os.environ.get("HML_TENANT", "homologacao")
-BASE_SANDBOX = os.environ.get("INTER_SANDBOX_BASE_URL",
-                              "https://cdpj-sandbox.partners.uatinter.co")
+# Só para o relatório: o endereço que a API usa sai de `core/ambiente.py` pelo
+# `ambiente` da credencial. Até 12/2026 este roteiro apontava
+# `INTER_BASE_URL`/`INTER_AUTH_URL` para o sandbox no serviço; agora a
+# credencial diz `ambiente=homologacao` e a tabela faz o resto.
+BASE_SANDBOX = "https://cdpj-sandbox.partners.uatinter.co"
 
-# O provider resolve a base no import do módulo; o gateway lê credenciais do
-# cofre por (tenant, provider). Ambos antes de importar a app.
-os.environ["INTER_BASE_URL"] = BASE_SANDBOX
-os.environ["INTER_AUTH_URL"] = f"{BASE_SANDBOX}/oauth/v2/token"
+# O gateway lê credenciais do cofre por (tenant, banco), antes de importar a app.
+# `ambiente=homologacao` é o padrão sem ele; gravado aqui, o roteiro de sandbox
+# não depende do padrão.
+os.environ.setdefault(f"VAULT__{TENANT}__inter__ambiente", "homologacao")
 # O Inter entrega .crt + .key (PEM), não PKCS12 — as duas formas são aceitas.
 for alvo, fonte in (("client_id", "INTER_SANDBOX_CLIENT_ID"),
                     ("client_secret", "INTER_SANDBOX_CLIENT_SECRET"),
@@ -68,9 +71,8 @@ for alvo, fonte in (("client_id", "INTER_SANDBOX_CLIENT_ID"),
     valor = os.environ.get(fonte, "")
     if valor:
         os.environ[f"VAULT__{TENANT}__inter__{alvo}"] = valor
-# Sem isto o provider não é usado — e, no caso do Inter, não há fallback offline
-# (a engine não tem o layout do 077), então a chamada falharia por credencial.
-os.environ["INTER_REGISTERED_READY"] = "true"
+# `provider=on` vai sempre ao banco: não há flag a ligar. Até 12/2026 era
+# preciso `INTER_REGISTERED_READY=true`.
 
 CONTA = os.environ.get("INTER_SANDBOX_CONTA", "")
 CHAVE_PIX = os.environ.get("INTER_SANDBOX_CHAVE_PIX", "")

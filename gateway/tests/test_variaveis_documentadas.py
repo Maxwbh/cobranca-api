@@ -33,7 +33,11 @@ def _lidas() -> dict[str, str]:
 
 def test_a_busca_acha_as_variaveis():
     lidas = _lidas()
-    assert {"AMBIENTE", "COBRANCA_ERRO_HTTP", "WEBHOOK_URL_PERMITE_LOCAL"} <= set(lidas)
+    assert {"COBRANCA_ERRO_HTTP", "WEBHOOK_URL_PERMITE_LOCAL"} <= set(lidas)
+    # O caminho e o ambiente são do chamador: o serviço não lê variável deles.
+    saidas = {"AMBIENTE", "C6_BILLING_SCHEME"} | {f"{b}_{s}" for b in ("C6", "SICOOB", "INTER", "ITAU")
+                                                for s in ("REGISTERED_READY", "BASE_URL", "AUTH_URL")}
+    assert not saidas & set(lidas), sorted(saidas & set(lidas))
 
 
 def test_toda_variavel_lida_esta_documentada():

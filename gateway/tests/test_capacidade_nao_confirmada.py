@@ -99,13 +99,15 @@ def test_nao_oferece_e_nao_confirmado_sao_mensagens_DIFERENTES(client, gatilho):
 
 def test_a_flag_destrava_para_quem_tem_credencial_real(client, gatilho, monkeypatch):
     """A recusa não pode virar prisão: quem tiver acesso confirma e usa, sem
-    esperar por uma versão nossa. Mesmo mecanismo do `<BANCO>_REGISTERED_READY`.
+    esperar por uma versão nossa.
     """
     monkeypatch.setenv("SICOOB_PIX_AUTOMATICO_READY", "true")
     r = client.post("/pix-automatico/recorrencias", json=_corpo("sicoob"))
-    # Passou da fronteira de capacidade: o que barra agora é a credencial falsa.
-    assert r.status_code == 424, r.text
-    assert "confirmado" not in r.json()["detail"]
+    # Passou da fronteira de capacidade e seguiu para o banco — que a suíte não
+    # alcança. Este teste esperava o 424 da credencial falsa recusada pelo
+    # Sicoob DE VERDADE: era uma chamada ao banco a cada execução.
+    assert r.status_code != 422, r.text
+    assert "upstream" in r.json() and "confirmado" not in r.json()["detail"]
 
 
 def test_com_a_flag_o_catalogo_volta_a_anunciar(client, gatilho, monkeypatch):

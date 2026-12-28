@@ -58,15 +58,12 @@ CREDENCIAIS: dict[str, dict[str, str]] = {
     "itau": {"client_id": "ITAU_SANDBOX_CLIENT_ID", "sandbox_token": "ITAU_SANDBOX_TOKEN"},
 }
 
-# Sem estas, o provider aponta para PRODUÇÃO. Um roteiro de validação que bate
-# em produção por omissão é pior que um que não roda.
-SANDBOX: dict[str, dict[str, str]] = {
-    "sicoob": {"SICOOB_BASE_URL": "https://sandbox.sicoob.com.br/sicoob/sandbox"},
-    "inter": {"INTER_BASE_URL": "https://cdpj-sandbox.partners.uatinter.co",
-              "INTER_AUTH_URL": "https://cdpj-sandbox.partners.uatinter.co/oauth/v2/token"},
-    # C6: o default do provider JÁ é o sandbox. Itaú: o sandbox é escolhido pela
-    # presença de `sandbox_token` na credencial, não por URL.
-}
+# O ambiente é da CREDENCIAL: este roteiro é de sandbox, então grava
+# `ambiente=homologacao` no cofre — que já é o padrão sem ele, mas dito aqui
+# não depende do padrão. Até 12/2026 era preciso apontar `<BANCO>_BASE_URL`
+# para o sandbox no serviço; sem elas, Sicoob e Inter iam para a produção.
+# O Itaú não tem sandbox conhecido: em homologação a API o recusa com 422.
+AMBIENTE_DA_CREDENCIAL = "homologacao"
 
 # Credencial mínima para valer a pena perguntar ao banco. `sem_credencial` sai
 # daqui — e sai antes de qualquer chamada, para não gastar sandbox à toa.
@@ -83,16 +80,14 @@ def _txid() -> str:
 
 
 def preparar_ambiente(banco: str) -> None:
-    """Cofre e flags ANTES de importar a app — depois não adianta."""
+    """Cofre ANTES de importar a app — depois não adianta."""
     for campo, env in CREDENCIAIS[banco].items():
         valor = os.environ.get(env, "")
         if valor:
             os.environ[f"VAULT__{TENANT}__{banco}__{campo}"] = valor
-    for k, v in SANDBOX.get(banco, {}).items():
-        os.environ.setdefault(k, v)
-    # Sem a flag, `provider=on` é rebaixado para a engine offline — que não tem
-    # Pix nenhum. A validação atestaria o caminho errado.
-    os.environ[f"{banco.upper()}_REGISTERED_READY"] = "true"
+    os.environ.setdefault(f"VAULT__{TENANT}__{banco}__ambiente", AMBIENTE_DA_CREDENCIAL)
+    # `provider=on` vai sempre ao banco: não há flag a ligar. Até 12/2026, sem
+    # `<BANCO>_REGISTERED_READY`, o `on` caía na engine, que não tem Pix nenhum.
 
 
 class Api:

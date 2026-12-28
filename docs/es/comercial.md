@@ -28,9 +28,9 @@ venta porque no es un servicio: es un programa.
 | Integración | SDK del proveedor | **HTTP** desde PHP, Java, C#, Node, Python o lo que use |
 | Cuándo deja de funcionar | Cuando el proveedor cambia de reglas | Cuando usted lo apague |
 
-<sub>¹ El provider de Itaú nace **apagado** por `ITAU_REGISTERED_READY`: sin la variable,
-`banco=itau` emite por la engine offline (layout 341). C6 y Sicoob están homologados;
-Inter, validado en sandbox.</sub>
+<sub>¹ El camino `on` de Itaú es un esqueleto (contrato sin confirmar): para emitir el 341
+hoy, `provider=off&banco=itau`, por la engine offline (layout 341). C6 y Sicoob están
+homologados; Inter, validado en sandbox.</sub>
 
 ---
 

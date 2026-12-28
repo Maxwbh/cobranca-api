@@ -42,8 +42,8 @@ from app.schemas import (
     WebhookEvent,
 )
 
-# Base, autenticação e carteira (21 sandbox / 15 produção) saem do AMBIENTE da
-# instalação: ver core/ambiente.py.
+# Base, autenticação e carteira (21 sandbox / 15 produção) saem do ambiente
+# declarado na credencial: ver core/ambiente.py.
 # Identificação do parceiro (headers opcionais em toda a API do C6).
 # Sobrescreva com C6_PARTNER_NAME se o C6 exigir um nome registrado.
 C6_PARTNER_HEADERS = {
@@ -86,7 +86,7 @@ class C6Provider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMixin,
     PIX_BASE = "/v2/pix"
 
     def _client(self) -> OAuthMtlsClient:
-        base, auth = ambiente.endereco("c6")
+        base, auth = ambiente.endereco("c6", self.ambiente)
         return OAuthMtlsClient(
             base_url=base,
             auth_url=auth,
@@ -113,7 +113,7 @@ class C6Provider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMixin,
             "external_reference_id": cobranca.seu_numero or cobranca.nosso_numero,
             "amount": float(cobranca.valor),
             "due_date": cobranca.vencimento.isoformat(),
-            "billing_scheme": self.account_config.get("billing_scheme", ambiente.carteira_c6()),
+            "billing_scheme": self.account_config.get("billing_scheme", ambiente.carteira_c6(self.ambiente)),
             "payer": _payer(cobranca.pagador),
         }
         if cobranca.nosso_numero:

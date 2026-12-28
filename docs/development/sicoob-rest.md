@@ -45,7 +45,7 @@
 | Token | `https://auth.sicoob.com.br/auth/realms/cooperado/protocol/openid-connect/token` |
 | Certificado | PFX cadastrado no portal. Produção: **A1** e-CNPJ (PJ) ou e-CPF (PF) **ICP-Brasil**, com *Uso Avançado da Chave* contendo **Autenticação de Cliente** (`1.3.6.1.5.5.7.3.2`) — sem esse atributo o mTLS não estabelece |
 | Peculiaridade | header **`client_id` em toda request** |
-| Sandbox | `https://sandbox.sicoob.com.br/sicoob/sandbox` — token estático do portal, **sem mTLS**. É o padrão: a produção (`api.sicoob.com.br`) só com `AMBIENTE=producao` — até 12/2026, sem `SICOOB_BASE_URL`, a API ia para a produção. É **mock de schema**: devolve dado aleatório válido, sem relação com o enviado — ver [homologação](../homologacao/README.md#sicoob--o-que-o-roteiro-dele-prova-e-o-que-não-prova) |
+| Sandbox | `https://sandbox.sicoob.com.br/sicoob/sandbox` — token estático do portal, **sem mTLS**. É o padrão: a produção (`api.sicoob.com.br`) só com credencial de `"ambiente": "producao"` — até 12/2026, sem `SICOOB_BASE_URL`, a API ia para a produção; agora o endereço sai do `ambiente` da credencial. É **mock de schema**: devolve dado aleatório válido, sem relação com o enviado — ver [homologação](../homologacao/README.md#sicoob--o-que-o-roteiro-dele-prova-e-o-que-não-prova) |
 
 > **Token dura 300 s e não há refresh token** (FAQ do portal). O
 > `OAuthMtlsClient` já respeita o `expires_in` devolvido pelo banco, com 30 s de

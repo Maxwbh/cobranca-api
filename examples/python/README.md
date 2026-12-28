@@ -60,10 +60,12 @@ sem rede e sem convênio) — e `banco` diz a **instituição**:
 {"provider": "c6"}                     // apelido legado do anterior; sai na 4.0.0
 ```
 
-`provider=on` exige credencial (`POST /credenciais`) **e** o banco ligado nesta
-instalação. `GET /bancos` responde as duas coisas por banco: `registrado_pronto`
-e `caminho_efetivo`. Com o banco desligado, o `on` é rebaixado para a engine —
-a resposta vem `201` sem ter passado pelo banco.
+`provider=on` vai **sempre** ao banco e exige credencial (`POST /credenciais`);
+sem ela, `424`. Produção ou homologação é da credencial: `"ambiente":
+"producao"` chama a produção, e sem ele vale homologação (sandbox).
+`GET /bancos` → `enderecos` diz para onde cada banco é chamado em cada
+ambiente. Até 12/2026 `<BANCO>_REGISTERED_READY` desligada no servidor trocava
+o `on` pela engine calada; não existe mais.
 
 ## 📚 Dados de teste por banco
 

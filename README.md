@@ -83,10 +83,9 @@ campo — e é o que permite começar offline hoje e ligar o banco quando o conv
 sair. (O nome do banco no `provider` — `provider=c6` — segue valendo como
 apelido até a 4.0.0.)
 
-<sub>¹ O Itaú tem provider escrito, mas nasce **desligado** por
-`ITAU_REGISTERED_READY`: sem a flag, `banco=itau` emite pela engine, que tem o
-layout 341. O payload de emissão ainda depende do catálogo do banco, que exige
-login.</sub>
+<sub>¹ O Itaú tem provider escrito, mas o payload de emissão ainda depende do
+catálogo do banco, que exige login. Para emitir o 341 hoje, `provider=off`: a
+engine tem o layout.</sub>
 
 Tudo por **REST**, em **um único container 100% Python**, com **lote assíncrono**
 e artefatos assinados.
@@ -351,7 +350,7 @@ Se você precisa **gerar boletos**, **processar arquivos CNAB** ou **conciliar p
 
 - **100% Python** — Engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) **in-process**: um runtime, um container, sem sidecar
 - **19 bancos offline** — boleto + CNAB (17 bancos com remessa, 21 combinações banco×layout, 7 com segmento PIX)
-- **Boleto registrado via API** — C6, Sicoob, Inter e Itaú (341, desligado por padrão até `ITAU_REGISTERED_READY`): Pix, Bolepix, Pix Automático, extrato e conciliação. Nem todo banco faz tudo, e `GET /bancos` responde a matriz exata por introspecção do código
+- **Boleto registrado via API** — C6, Sicoob, Inter e Itaú (341, esqueleto: contrato ainda não confirmado): Pix, Bolepix, Pix Automático, extrato e conciliação. Nem todo banco faz tudo, e `GET /bancos` responde a matriz exata por introspecção do código
 - **Link de pagamento com cartão** — `POST /checkout` no C6: crédito ou débito, à vista ou parcelado, com Pix no mesmo link. O cartão é digitado na página do banco; PAN nunca passa por aqui
 - **Lote assíncrono** — `POST /jobs/boletos` e `/jobs/cnab/remessas`: 202 + `job_id`, falha por item isolada, artefatos com `sha256` e webhook de conclusão
 - **Credenciais zero-knowledge** — token `bapi_`; o servidor não decifra sem ele
@@ -462,8 +461,8 @@ têm o caminho online.
   título. Vale para o retorno do Citibank e para o 240 do Banco do Brasil e da
   Unicred.
 - Banestes e HSBC emitem boleto, mas não têm remessa nem retorno na engine.
-- ¹ O Itaú nasce desligado no caminho online: liga com `ITAU_REGISTERED_READY`
-  (nota em "Dois mundos, um contrato").
+- ¹ O Itaú online é esqueleto, com contrato ainda não confirmado; o 341 sai pela
+  engine com `provider=off` (nota em "Dois mundos, um contrato").
 
 > Use `GET /api/bancos` para capacidades completas em tempo real, incluindo carteiras aceitas e formatos PIX.
 
@@ -544,11 +543,12 @@ curl -X POST http://localhost:8000/carne -H 'Content-Type: application/json' -d 
 | **Build local** | `docker build -t cobranca-api . && docker run -p 8000:8000 cobranca-api` |
 | **Docker Compose** | `docker compose up --build` |
 
-> ⚠️ **Produção ou homologação é decidido pela API, numa variável só:
-> `AMBIENTE=producao`.** Sem ela, toda chamada a banco vai ao **sandbox** (C6,
-> Sicoob, Inter) e o Itaú, sem sandbox conhecido, é recusado — nunca há
-> cobrança de verdade por esquecimento. Quem consome a API não escolhe o
-> ambiente; confere em `GET /bancos` (`ambiente` e `base_url` de cada banco).
+> ⚠️ **Quem chama decide tudo, e nada fica na configuração do serviço.** O
+> caminho vai no `provider` (`on` = API do banco, `off` = engine) e o ambiente na
+> credencial (`"ambiente": "producao"` ou `"homologacao"`). Sem ambiente, é
+> homologação: os bancos são chamados no **sandbox** e o Itaú, sem sandbox
+> conhecido, é recusado — nunca há cobrança de verdade por esquecimento. Os
+> endereços de cada banco estão em `GET /bancos` → `enderecos`.
 
 Detalhes, variáveis de ambiente e o que o serviço pede do host no
 [guia de deploy](https://maxwbh.github.io/cobranca-api/deploy) — o `render.yaml`

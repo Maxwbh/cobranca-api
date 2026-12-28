@@ -18,7 +18,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 COLECAO="postman/cobranca-api.postman_collection.json"
-AMBIENTE="${COB_ENV_FILE:-postman/hml.postman_environment.json}"
+ENV_POSTMAN="${COB_ENV_FILE:-postman/hml.postman_environment.json}"
 SAIDA="postman/reports"
 
 # TABELA: variável do shell -> variável da coleção
@@ -92,8 +92,8 @@ if [[ "${1:-}" == "--smoke" ]]; then
 fi
 
 mkdir -p "$SAIDA"
-echo "==> newman: $AMBIENTE"
-newman run "$COLECAO" -e "$AMBIENTE" \
+echo "==> newman: $ENV_POSTMAN"
+newman run "$COLECAO" -e "$ENV_POSTMAN" \
   "${ARGS[@]}" "${PASTA[@]}" \
   --timeout-request 120000 \
   -r cli,htmlextra,junit,json \

@@ -18,7 +18,7 @@ from app.schemas import Status
 def itau_env(monkeypatch):
     # O contrato simulado aqui é o da PRODUÇÃO do Itaú, que não tem sandbox
     # conhecido: em homologação a chamada é recusada antes de sair.
-    monkeypatch.setenv("AMBIENTE", "producao")
+    monkeypatch.setenv("VAULT__empresa1__itau__ambiente", "producao")
     monkeypatch.setenv("VAULT__empresa1__itau__client_id", "cid")
     monkeypatch.setenv("VAULT__empresa1__itau__client_secret", "sec")
     monkeypatch.setenv("ITAU_REGISTERED_READY", "true")
@@ -52,19 +52,15 @@ def _corpo(**extra):
 
 # --- gate de homologação: o esqueleto não vai ao banco por acidente -----------
 
-def test_sem_flag_cai_na_engine_offline(client, monkeypatch):
-    """`provider=itau` sem `ITAU_REGISTERED_READY` NÃO chama o banco.
+def test_off_emite_pela_engine_sem_chamar_o_banco(client, monkeypatch):
+    """`provider=off` + `banco=itau` NÃO chama o banco: o 341 sai da engine.
 
-    O 341 existe na engine, então o fallback emite de verdade em vez de recusar
-    — e é o que protege o esqueleto de ir a produção sem querer.
+    Era o que `ITAU_REGISTERED_READY` desligada fazia calada com `on`; agora é
+    o chamador quem escolhe, e esta é a escolha que não depende do esqueleto.
     """
-    monkeypatch.delenv("ITAU_REGISTERED_READY", raising=False)
     calls = _capture(monkeypatch, {})
-    corpo = _corpo()
-    # A engine precisa dos dados do convênio para calcular o código de barras —
-    # é o mesmo payload que o caminho offline sempre exigiu.
-    # Conta com 5 dígitos: é regra do 341 na engine, e vale a pena o teste
-    # carregá-la — foi ela que recusou a massa genérica na primeira execução.
+    corpo = _corpo(provider="off", banco="itau")
+    # Conta com 5 dígitos: é regra do 341 na engine.
     corpo["account_config"] = {"agencia": "3073", "conta_corrente": "12345",
                                "convenio": "1234567", "carteira": "109",
                                "cedente": "Empresa Teste LTDA",
