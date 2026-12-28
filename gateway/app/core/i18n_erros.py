@@ -148,6 +148,26 @@ REGRAS: list[tuple[str, str, str]] = [
     (r"^banco '(?P<b>[^']+)' não oferece (?P<r>.+?); (?P<a>.+)$", _capacidade_es,
      "banco 'itau' não oferece Pix Automático; Pix Automático exige o dialeto BACEN de "
      "recorrência, implementado nestes bancos: c6, inter, sicoob"),
+    # Ambiente da credencial (core/ambiente.py, routers/credenciais.py).
+    (r"^ambiente (?P<v>'[^']*') inválido: use 'homologacao' ou 'producao' \(sem ambiente, vale homologação\)$",
+     r"ambiente \g<v> inválido: use 'homologacao' o 'producao' (sin ambiente, vale homologación)",
+     "ambiente 'staging' inválido: use 'homologacao' ou 'producao' (sem ambiente, vale homologação)"),
+    (r"^o banco (?P<b>'[^']+') não tem sandbox conhecido e a credencial é de homologação: a chamada "
+     r"iria para a produção\. Para produção, use uma credencial com ambiente=producao$",
+     r"el banco \g<b> no tiene sandbox conocido y la credencial es de homologación: la llamada "
+     r"iría a producción. Para producción, use una credencial con ambiente=producao",
+     "o banco 'itau' não tem sandbox conhecido e a credencial é de homologação: a chamada iria "
+     "para a produção. Para produção, use uma credencial com ambiente=producao"),
+    (r"^ambiente (?P<a>'[^']*') no campo e (?P<b>'[^']*') dentro de credentials: informe um só$",
+     r"ambiente \g<a> en el campo y \g<b> dentro de credentials: informe uno solo",
+     "ambiente 'producao' no campo e 'homologacao' dentro de credentials: informe um só"),
+    (r"^o certificado é de (?P<h>'[^']*'), mas a credencial é de (?P<a>\w+) \((?P<u>[^)]*)\): "
+     r"cadastre com o ambiente do certificado, ou o certificado do ambiente pedido$",
+     r"el certificado es de \g<h>, pero la credencial es de \g<a> (\g<u>): registre con el "
+     r"ambiente del certificado, o el certificado del ambiente pedido",
+     "o certificado é de 'baas-api.c6bank.info', mas a credencial é de homologacao "
+     "(https://baas-api-sandbox.c6bank.info): cadastre com o ambiente do certificado, ou o "
+     "certificado do ambiente pedido"),
     # --- gateway: `hint` das rotas (texto literal; o guarda estático varre os routers) ---
     (r"^Corrija os erros de validação antes de gerar o boleto$",
      "Corrija los errores de validación antes de generar el boleto",

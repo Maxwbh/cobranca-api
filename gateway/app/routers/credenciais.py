@@ -1,7 +1,7 @@
 # Cadastro de credenciais -> token opaco (tokenização; ver core/credential_store.py).
 from __future__ import annotations
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Body, Header, HTTPException
 
 from app.core import ambiente as amb_mod
 from app.core import certificado as cert_mod
@@ -33,13 +33,64 @@ def _certificado(credenciais: dict, chave: str | None = None,
                           ambiente_confere=cert_mod.ambiente_confere(achado, base))
 
 
-@router.post("", response_model=CredencialOut, status_code=201)
-def cadastrar(body: CredencialIn) -> CredencialOut:
+_EXEMPLOS_CADASTRO = {
+    "homologacao": {
+        "summary": "Homologação (sandbox) — o padrão",
+        "description": "Sem `ambiente`, vale homologação; informá-lo deixa a intenção escrita.",
+        "value": {"tenant_id": "empresa_123", "provider": "on", "banco": "c6",
+                  "ambiente": "homologacao",
+                  "credentials": {"client_id": "seu-client-id", "client_secret": "seu-client-secret",
+                                  "cert_pem": "<certificado do sandbox>", "key_pem": "<chave>"}},
+    },
+    "producao": {
+        "summary": "Produção",
+        "description": "Outra credencial, outro token: as chamadas com ele vão à produção do banco.",
+        "value": {"tenant_id": "empresa_123", "provider": "on", "banco": "c6",
+                  "ambiente": "producao",
+                  "credentials": {"client_id": "seu-client-id", "client_secret": "seu-client-secret",
+                                  "cert_pem": "<certificado de produção>", "key_pem": "<chave>"}},
+    },
+}
+
+#: Os 422 de ambiente, com o texto que a API devolve de fato.
+_RECUSAS_DE_AMBIENTE = {
+    "itau_sem_producao": {
+        "summary": "Itaú sem ambiente=producao",
+        "value": {"detail": "o banco 'itau' não tem sandbox conhecido e a credencial é de "
+                            "homologação: a chamada iria para a produção. Para produção, use "
+                            "uma credencial com ambiente=producao"}},
+    "ambiente_invalido": {
+        "summary": "Ambiente desconhecido",
+        "value": {"detail": [{"type": "value_error", "loc": ["body", "ambiente"],
+                              "msg": "Value error, ambiente 'staging' inválido: use 'homologacao' "
+                                     "ou 'producao' (sem ambiente, vale homologação)"}]}},
+    "ambiente_divergente": {
+        "summary": "Ambiente no campo e dentro de credentials, diferentes",
+        "value": {"detail": "ambiente 'producao' no campo e 'homologacao' dentro de "
+                            "credentials: informe um só"}},
+    "certificado_do_outro_ambiente": {
+        "summary": "Certificado de produção numa credencial de homologação",
+        "value": {"detail": "o certificado é de 'baas-api.c6bank.info', mas a credencial é de "
+                            "homologacao (https://baas-api-sandbox.c6bank.info): cadastre com o "
+                            "ambiente do certificado, ou o certificado do ambiente pedido"}},
+}
+
+
+@router.post("", response_model=CredencialOut, status_code=201, responses={
+    422: {"description": "Dados recusados — entre eles, as recusas de ambiente abaixo.",
+          "content": {"application/json": {"examples": _RECUSAS_DE_AMBIENTE}}}})
+def cadastrar(body: CredencialIn = Body(openapi_examples=_EXEMPLOS_CADASTRO)) -> CredencialOut:
     """Armazena as credenciais cifradas (chave derivada do token) e devolve o token.
 
     O token é exibido UMA única vez — o servidor não consegue recuperá-lo nem
     decifrar as credenciais sem ele. Use-o nas demais rotas via
     `Authorization: Bearer bapi_...`.
+
+    **`ambiente`** (`homologacao` | `producao`) diz para onde todas as chamadas
+    com este token vão; sem ele, homologação. Homologação e produção ao mesmo
+    tempo são dois cadastros, dois tokens. A API recusa com `422`, antes de
+    qualquer ida ao banco: ambiente desconhecido, o Itaú sem `producao` (não há
+    sandbox dele) e certificado cujo host no CN é do outro ambiente.
     """
     store = credential_store.get_store()
     # A credencial é do BANCO, não do caminho: guardar por `provider` colocaria
@@ -56,6 +107,10 @@ def cadastrar(body: CredencialIn) -> CredencialOut:
         raise HTTPException(status_code=422, detail=(
             f"ambiente '{body.ambiente}' no campo e '{no_corpo}' dentro de credentials: "
             "informe um só"))
+    # Banco sem endereço no ambiente pedido (Itaú em homologação): recusado
+    # aqui, e não em cada chamada depois de um cadastro que respondeu 201.
+    if chave in amb_mod.ENDERECOS:
+        amb_mod.endereco(chave, amb)
     credenciais = {**body.credentials, "ambiente": amb}
     cert = _certificado(credenciais, chave, amb)
     # O certificado diz o ambiente dele no host do CN. Declarado num e carimbado

@@ -181,7 +181,8 @@ class CobrancaIn(BaseModel):
         description=(
             "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, "
             "pfx_base64, pfx_password). Usadas só em memória, nunca persistidas. "
-            "Se omitidas, caem no cofre do servidor (VAULT__*)."
+            "Se omitidas, caem no cofre do servidor (VAULT__*). Produção: "
+            "`\"ambiente\": \"producao\"` aqui dentro; sem ele, homologação."
         ),
     )
 
@@ -272,7 +273,8 @@ class PixCobrancaIn(BaseModel):
         default=None,
         description=(
             "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, "
-            "pfx_base64, pfx_password). Só em memória; fallback: cofre VAULT__*."
+            "pfx_base64, pfx_password). Só em memória; fallback: cofre VAULT__*. "
+            "Produção: `\"ambiente\": \"producao\"` aqui dentro; sem ele, homologação."
         ),
     )
 
@@ -746,9 +748,11 @@ class CredencialIn(BaseModel):
         default=None, examples=["producao"],
         description="`homologacao` ou `producao`: **quem chama decide** para onde as chamadas "
                     "com este token vão. Sem o campo, homologação — os bancos são chamados no "
-                    "sandbox, e o Itaú, que não tem sandbox conhecido, é recusado com `422`. "
-                    "Gravado cifrado junto das credenciais. Certificado de um ambiente "
-                    "cadastrado no outro é recusado com `422`.")
+                    "sandbox, e o Itaú, que não tem sandbox conhecido, é recusado com `422` já "
+                    "aqui. Aceita também `hml`/`sandbox` e `prd`/`prod`/`production`; outro "
+                    "valor é `422`. Gravado cifrado junto das credenciais. Certificado de um "
+                    "ambiente cadastrado no outro é recusado com `422`. Homologação e produção "
+                    "ao mesmo tempo: um cadastro, e um token, por ambiente.")
 
     @field_validator("ambiente")
     @classmethod

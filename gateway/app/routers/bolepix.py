@@ -29,7 +29,7 @@ from app.schemas import (EXTERNAL_REFERENCE_ID, Banco, BolepixIn, CobrancaOut,
 router = APIRouter(prefix="/bolepix", tags=["bolepix"])
 
 _CREDS_HEADER = Header(default=None, alias="X-Bank-Credentials",
-                       description="Credenciais do banco (JSON base64) — só memória.")
+                       description="Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.")
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
 _ALTERNATIVA = ("Bolepix é exclusivo do C6 (/v2/bank_slips) — use `banco=c6`. Boleto sem o "

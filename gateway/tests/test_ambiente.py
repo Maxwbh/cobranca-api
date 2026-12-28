@@ -144,3 +144,57 @@ def test_offline_nao_depende_de_ambiente(client):
     outro = client.post("/cobranca", json={**corpo, "credentials": {"ambiente": "producao"}}).json()
     assert um["status"] == "registrado", um
     assert um["codigo_barras"] == outro["codigo_barras"]
+
+
+def test_itau_de_homologacao_e_recusado_no_cadastro(client):
+    """Antes, o cadastro respondia 201 e TODA chamada com o token era 422 depois."""
+    corpo = {"tenant_id": "e", "provider": "on", "banco": "itau",
+             "credentials": {"client_id": "x"}}
+    r = client.post("/credenciais", json=corpo)
+    assert r.status_code == 422 and "ambiente=producao" in r.text, r.text
+    r = client.post("/credenciais", json={**corpo, "ambiente": "producao"})
+    assert r.status_code == 201 and r.json()["ambiente"] == "producao"
+
+
+@pytest.mark.parametrize("pedido,parametros", [
+    ({"credentials": {"client_id": "x", "ambiente": "staging"}}, "c6"),
+    ({"credentials": {"client_id": "x"}}, "itau"),
+])
+def test_erro_de_ambiente_sai_inteiro_em_espanhol(client, pedido, parametros):
+    cab = base64.b64encode(json.dumps(pedido["credentials"]).encode()).decode()
+    r = client.get("/cobranca/1", params={"tenant_id": "t", "provider": "on", "banco": parametros},
+                   headers={"X-Bank-Credentials": cab, "Accept-Language": "es"})
+    assert r.status_code == 422
+    detalhe = r.json()["detail"]
+    for palavra in ("não", "credencial é", "homologação", "chamada", "produção"):
+        assert palavra not in detalhe, detalhe
+
+
+def test_os_exemplos_do_swagger_do_cadastro_sao_o_que_a_api_responde(client):
+    """Os 422 publicados no Swagger do `POST /credenciais` são texto real: um
+    exemplo que diverge da resposta ensina a tratar um erro que não vem."""
+    from app.routers.credenciais import _EXEMPLOS_CADASTRO, _RECUSAS_DE_AMBIENTE
+    from tests.test_certificado import CN_PRODUCAO, _par
+
+    for exemplo in _EXEMPLOS_CADASTRO.values():
+        assert client.post("/credenciais", json=exemplo["value"]).status_code == 201
+    cert, chave = _par(CN_PRODUCAO)
+    base = {"tenant_id": "t", "provider": "on", "banco": "c6"}
+    pedidos = {
+        "itau_sem_producao": {**base, "banco": "itau", "credentials": {"client_id": "a"}},
+        "ambiente_invalido": {**base, "ambiente": "staging", "credentials": {"client_id": "a"}},
+        "ambiente_divergente": {**base, "ambiente": "producao",
+                                "credentials": {"client_id": "a", "ambiente": "homologacao"}},
+        "certificado_do_outro_ambiente": {**base, "credentials": {
+            "client_id": "a", "client_secret": "b", "cert_pem": cert, "key_pem": chave}},
+    }
+    assert set(pedidos) == set(_RECUSAS_DE_AMBIENTE)
+    for nome, corpo in pedidos.items():
+        r = client.post("/credenciais", json=corpo)
+        assert r.status_code == 422, (nome, r.text)
+        esperado = _RECUSAS_DE_AMBIENTE[nome]["value"]["detail"]
+        obtido = r.json()["detail"]
+        if isinstance(esperado, str):
+            assert obtido == esperado, nome
+        else:
+            assert obtido[0]["msg"] == esperado[0]["msg"], nome

@@ -3,7 +3,9 @@ from __future__ import annotations
 import os
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Header, Query, Response
+
+from app.routers import _exemplos_swagger as exemplos
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
@@ -28,7 +30,7 @@ _LOCATION = {
 _CREDS_HEADER = Header(
     default=None,
     alias="X-Bank-Credentials",
-    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
 )
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
@@ -89,8 +91,8 @@ def _header_creds(value: str | None) -> dict | None:
                                              "`COBRANCA_ERRO_HTTP=1` faz esse caso responder "
                                              "`422`, que passa a ser o default na 4.0.0."}})
 def registrar(
-    body: CobrancaIn,
     response: Response,
+    body: CobrancaIn = Body(openapi_examples=exemplos.COBRANCA),
     authorization: str | None = _AUTH_HEADER,
     vault: Vault = Depends(get_vault),
 ) -> CobrancaOut:

@@ -187,6 +187,8 @@ outro:
   homologação é recusada com `422`, em vez de ir à produção.
 - Certificado de um ambiente cadastrado no outro (o host do CN diz o ambiente)
   é recusado no `POST /credenciais` com `422`.
+- Passo a passo de cada ambiente, por banco:
+  [Produção e homologação](../docs/api/producao-e-homologacao.md).
 - A carteira do C6 é `21` em homologação e `15` em produção;
   `account_config.billing_scheme` escolhe outra.
 
