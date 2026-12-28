@@ -120,8 +120,8 @@ padrão, entra quando houver demanda real.
 
 **Eventos de conclusão:** `job.boletos.<status>` e `job.cnab_remessas.<status>`
 (`completed` \| `partially_completed` \| `failed`), assinados em
-`X-Signature: sha256=…` para `SUB__<tenant>__URL/SECRET` (fallback global
-`EVENT_WEBHOOK_URL/SECRET`). Sem callback configurado → no-op.
+`X-Signature: sha256=…` para o destino que o consumidor inscreveu em
+`/config/webhook-eventos`. Sem inscrição → no-op.
 
 ```json
 {

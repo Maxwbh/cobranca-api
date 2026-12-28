@@ -27,6 +27,7 @@ from typing import Any
 import httpx
 
 from app.clients.oauth_mtls import OAuthMtlsClient
+from app.core import ambiente
 from app.providers.bacen_pix import BacenPixAutomaticoMixin, BacenPixMixin, BacenPixRecebidosMixin, _devedor, _devedor_simples, _map_pix_status, _pix_out
 from app.providers.base import BankProvider
 from app.schemas import (
@@ -41,10 +42,8 @@ from app.schemas import (
     WebhookEvent,
 )
 
-C6_BASE = os.environ.get("C6_BASE_URL", "https://baas-api-sandbox.c6bank.info")
-C6_AUTH = os.environ.get("C6_AUTH_URL", f"{C6_BASE}/v1/auth")
-# Carteira de cobrança: "21" (sandbox) / "15" (produção)
-C6_BILLING_SCHEME = os.environ.get("C6_BILLING_SCHEME", "21")
+# Base, autenticação e carteira (21 sandbox / 15 produção) saem do AMBIENTE da
+# instalação: ver core/ambiente.py.
 # Identificação do parceiro (headers opcionais em toda a API do C6).
 # Sobrescreva com C6_PARTNER_NAME se o C6 exigir um nome registrado.
 C6_PARTNER_HEADERS = {
@@ -87,9 +86,10 @@ class C6Provider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMixin,
     PIX_BASE = "/v2/pix"
 
     def _client(self) -> OAuthMtlsClient:
+        base, auth = ambiente.endereco("c6")
         return OAuthMtlsClient(
-            base_url=C6_BASE,
-            auth_url=C6_AUTH,
+            base_url=base,
+            auth_url=auth,
             client_id=self.credencial("client_id"),
             client_secret=self.credentials.get("client_secret", ""),
             pfx_base64=self.credentials.get("pfx_base64", ""),
@@ -113,7 +113,7 @@ class C6Provider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMixin,
             "external_reference_id": cobranca.seu_numero or cobranca.nosso_numero,
             "amount": float(cobranca.valor),
             "due_date": cobranca.vencimento.isoformat(),
-            "billing_scheme": self.account_config.get("billing_scheme", C6_BILLING_SCHEME),
+            "billing_scheme": self.account_config.get("billing_scheme", ambiente.carteira_c6()),
             "payer": _payer(cobranca.pagador),
         }
         if cobranca.nosso_numero:

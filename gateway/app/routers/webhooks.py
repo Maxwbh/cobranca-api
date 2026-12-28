@@ -181,8 +181,9 @@ async def _handle(banco: str, request: Request, tenant_id: str | None) -> Webhoo
             dict(request.headers), body)
         event = _confirmar_no_banco(banco, tenant_id, event)
 
-        # Push assinado (HMAC) ao consumidor DONO do tenant (multi-sistema). Sem
-        # tenant na rota, cai no destino global. forward_event no-op se não houver destino.
+        # Push assinado (HMAC) ao consumidor DONO do tenant, para a URL que ele
+        # inscreveu em /config/webhook-eventos. Sem tenant na rota ou sem
+        # inscrição não há destino (não existe destino global): forward_event no-op.
         cb = resolve_callback(tenant_id)
         entregue = forward_event(event.model_dump(), url=cb[0] if cb else None,
                                  secret=cb[1] if cb else None)
@@ -244,11 +245,13 @@ _BANCO_EMISSOR = Path(
 
 @router.post("/{banco}", response_model=WebhookEvent)
 async def receber(request: Request, banco: BancoEmissor = _BANCO_EMISSOR) -> WebhookEvent:
-    """Webhook global (consumidor único / destino default).
+    """Webhook sem tenant na rota: o evento é normalizado e devolvido, mas
+    **não é repassado a ninguém** — o destino é por tenant
+    (`/config/webhook-eventos`), e aqui não há tenant.
 
-    Exige `WEBHOOK_TOKEN__<BANCO>` (ou o opt-out explícito). **Sem tenant na
-    rota não há confirmação no banco** — o cofre é por tenant; prefira a rota
-    com tenant se o status precisa ser verificado."""
+    Exige `WEBHOOK_TOKEN__<BANCO>` (ou o opt-out explícito). Também **não há
+    confirmação no banco** — o cofre é por tenant. Cadastre no banco a rota
+    com tenant: `/webhooks/{banco}/{tenant_id}`."""
     return await _handle(banco.value, request, tenant_id=None)
 
 

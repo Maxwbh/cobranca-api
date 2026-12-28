@@ -64,13 +64,15 @@ autenticação:
 
 ```bash
 curl http://localhost:8000/bancos
-# → {"caminhos": {"on": "API do banco...", "off": "engine pyCobrança..."},
+# → {"ambiente": {"nome": "homologacao", "variavel": "AMBIENTE"},
+#    "caminhos": {"on": "API do banco...", "off": "engine pyCobrança..."},
 #    "autenticacao_api": {...},
 #    "bancos": [
 #      {"id": "c6", "codigo_banco": "336", "tipo": "rest",
 #       "caminhos": ["on", "off"], "registrado_pronto": true,
 #       "fallback_offline": "banco_c6", "caminho_efetivo": "on",
 #       "flag": "C6_REGISTERED_READY",
+#       "base_url": "https://baas-api-sandbox.c6bank.info",
 #       "capacidades": ["boleto", "boleto_alteracao", "boleto_baixa", "boleto_pdf",
 #                       "bolepix", "checkout_cartao", "conciliacao_cartao", "extrato",
 #                       "pix", "pix_automatico", "pix_lote", "pix_recebidos",
@@ -87,6 +89,13 @@ emitir pelo C6?". Enquanto `<BANCO>_REGISTERED_READY` estiver desligado, o
 caminho `on` é **rebaixado para a engine** — `registrado_pronto: false` e
 `caminho_efetivo: "off"` dizem isso antes de o integrador descobrir pelo boleto.
 `fallback_offline: null` (Inter) significa que não há para onde cair.
+
+**Produção ou homologação é da instalação, não de quem chama.** `ambiente` diz
+qual é (`AMBIENTE=producao` no serviço; sem a variável, homologação), e
+`base_url` diz para onde aquele banco é chamado. Em homologação, C6, Sicoob e
+Inter vão ao sandbox, e o Itaú, sem sandbox conhecido, vem com `base_url: null`
+e é recusado com `422` — nunca desviado para a produção. O sistema consumidor
+não precisa (nem consegue) escolher o ambiente: basta conferir aqui.
 
 Antes de chamar qualquer operação, o sistema consumidor pode checar se o banco
 do tenant suporta a capacidade. Nem todo banco faz tudo, e as diferenças são
@@ -786,10 +795,40 @@ divergente, **401**. Os bancos não assinam o payload; o token de rota é a prov
 de origem, e sem ela qualquer um forjaria um `liquidado`.
 
 O evento é normalizado (`WebhookEvent`) e **empurrado por POST assinado**
-(`X-Signature: sha256=<hmac_sha256(secret, body)>`) ao consumidor dono do
-tenant (`SUB__<tenant>__URL/SECRET`) ou ao destino global
-(`EVENT_WEBHOOK_URL/SECRET`). Se o push não sair de primeira, o evento fica em
-fila e é re-tentado com backoff — a resposta traz `pendente_de_entrega: true`.
+(`X-Signature: sha256=<hmac_sha256(secret, body)>`) para o destino que o
+consumidor do tenant inscreveu em `/config/webhook-eventos` (abaixo). Sem
+inscrição, o evento não vai para ninguém. Se o push não sair de primeira, o
+evento fica em fila e é re-tentado com backoff — a resposta traz
+`pendente_de_entrega: true`.
+
+### `/config/webhook-eventos` — para onde vão os eventos do seu tenant
+
+O destino é do **seu sistema**, não da configuração da API. Até 12/2026 ele
+vinha de variáveis de ambiente do serviço (`EVENT_WEBHOOK_URL/SECRET` e
+`SUB__<tenant>__URL/SECRET`); elas não valem mais.
+
+| Método | Rota | O que faz |
+|---|---|---|
+| `PUT` | `/config/webhook-eventos?tenant_id=` | inscreve ou troca a URL. Na criação (`201`), devolve o `secret` **inteiro, uma vez só** |
+| `GET` | `/config/webhook-eventos?tenant_id=` | a inscrição, com o `secret` mascarado |
+| `DELETE` | `/config/webhook-eventos?tenant_id=` | remove: os eventos deixam de sair |
+| `POST` | `/config/webhook-eventos/segredo?tenant_id=` | gera um `secret` novo (o anterior deixa de valer na hora) |
+| `POST` | `/config/webhook-eventos/teste?tenant_id=` | manda um `ping` assinado agora e diz o que o seu sistema respondeu |
+
+Todas exigem `Authorization: Bearer bapi_...`, um token do `POST /credenciais`
+**deste tenant**: sem ele, `401`; com token de outro tenant, `403`. A URL segue
+a regra do `/config/webhook-*` — https e alcançável de fora.
+
+```bash
+curl -s -X PUT "$GW/config/webhook-eventos?tenant_id=empresa_123" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"url": "https://api.empresa.com.br/webhooks/cobranca"}'
+# 201 {"tenant_id": "empresa_123", "url": "...", "secret": "whsec_...", ...}
+
+curl -s -X POST "$GW/config/webhook-eventos/teste?tenant_id=empresa_123" \
+  -H "Authorization: Bearer $TOKEN"
+# {"entregue": true, "status_code": 200, "erro": null}
+```
 
 Três campos do `WebhookEvent` que valem ler antes de integrar:
 
@@ -964,8 +1003,8 @@ TOKEN=$(curl -s -X POST $GW/credenciais -H 'Content-Type: application/json' -d '
   "credentials": {"client_id": "<client_id do portal>",
                    "access_token": "<token estático do portal>"}
 }' | jq -r .token)
-# produção: troque access_token por client_secret + pfx_base64/pfx_password
-# e aponte SICOOB_BASE_URL para https://api.sicoob.com.br
+# produção: troque access_token por client_secret + pfx_base64/pfx_password,
+# numa instalação com AMBIENTE=producao (sem ela, a API chama o sandbox)
 
 # 2. Boleto v3 (numeroCliente/codigoModalidade da cooperativa)
 curl -s -X POST $GW/cobranca -H "Authorization: Bearer $TOKEN" \
@@ -1060,10 +1099,11 @@ curl -s -X POST $GW/cobranca -H 'Content-Type: application/json' -d '{
 
 ```text
 1. POST /credenciais            → guarda o bapi_ (por tenant+banco)
-2. POST /cobranca | POST /pix   → emite (Bearer bapi_)
-3. Banco notifica /webhooks/c6/{tenant} → push assinado ao seu sistema
-4. GET /conciliacao/recebiveis  → bate o financeiro
-5. DELETE /credenciais          → rotação/revogação quando precisar
+2. PUT /config/webhook-eventos  → inscreve a URL do seu sistema; guarde o whsec_
+3. POST /cobranca | POST /pix   → emite (Bearer bapi_)
+4. Banco notifica /webhooks/c6/{tenant} → push assinado à URL do passo 2
+5. GET /conciliacao/recebiveis  → bate o financeiro
+6. DELETE /credenciais          → rotação/revogação quando precisar
 ```
 
 Configuração completa (envs) no [guia de deploy](../deploy.md);

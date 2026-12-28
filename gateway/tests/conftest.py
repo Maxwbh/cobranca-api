@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from fastapi.testclient import TestClient
 
-from app.core import idempotency, outbox
+from app.core import idempotency, outbox, subscriptions
 from app.main import app
 
 
@@ -48,12 +48,17 @@ def stores_isolados(tmp_path, monkeypatch):
     monkeypatch.setenv("IDEMPOTENCY_DB_PATH", str(tmp_path / "idempotencia.db"))
     monkeypatch.setenv("OUTBOX_DRAIN_INTERVAL", "0")
     monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
+    # Cada teste começa em homologação (o padrão), sem herdar o AMBIENTE de
+    # quem roda a suíte; quem testa produção pede explicitamente.
+    monkeypatch.delenv("AMBIENTE", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
+    subscriptions.reset_inscricoes()
     yield
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
+    subscriptions.reset_inscricoes()
 
 
 @pytest.fixture

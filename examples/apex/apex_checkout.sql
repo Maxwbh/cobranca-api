@@ -219,7 +219,7 @@ END;
 --    webhook: a Cobranca-API empurra o evento para um endpoint ORDS seu.
 --
 --    Cadastre o destino em POST /config/webhook-banco com service=CHECKOUT, e
---    aponte SUB__<tenant>__URL para o handler abaixo.
+--    inscreva o handler abaixo em PUT /config/webhook-eventos?tenant_id=<tenant>.
 --==============================================================================
 -- ORDS: POST /pagamentos/eventos
 --
@@ -233,7 +233,7 @@ END;
 -- BEGIN
 --   -- VALIDE A ASSINATURA ANTES DE OLHAR O CORPO. Sem isto, qualquer um que
 --   -- descubra a URL posta {"status":"liquidado"} e a sua venda é baixada de
---   -- graça. O segredo é o SUB__<tenant>__SECRET.
+--   -- graça. O segredo é o `secret` devolvido pelo PUT /config/webhook-eventos.
 --   l_esperada := 'sha256=' || LOWER(RAWTOHEX(
 --       DBMS_CRYPTO.mac(UTL_RAW.cast_to_raw(l_corpo),
 --                       DBMS_CRYPTO.hmac_sh256,

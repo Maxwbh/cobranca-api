@@ -259,6 +259,11 @@ Cobertura = esta matriz completa. Endpoint novo ⇒ nova linha com ID ⇒ novo r
 | BC-092 | Coleção de cobranças do período | `GET /cobrancas` | só o Inter publica; `pagina` 1-based aqui, 0-based no banco |
 | BC-093 | Sumário do período por situação | `GET /cobrancas/sumario` | o Inter devolve array na raiz; o gateway embrulha em `sumario` |
 | BC-094 | Cadastrar credenciais Inter → `bapi_` | `POST /credenciais` | par `.crt`+`.key` ou PKCS12 — é o que destrava BC-092/093 |
+| BC-102 | Inscrever destino dos eventos do tenant | `PUT /config/webhook-eventos` | destino em `eventos_url` (https, pública); `201` traz o segredo `whsec_` inteiro, uma vez |
+| BC-103 | Consultar inscrição de eventos | `GET /config/webhook-eventos` | segredo mascarado |
+| BC-104 | Rotacionar segredo dos eventos | `POST /config/webhook-eventos/segredo` | o anterior deixa de valer na hora |
+| BC-105 | Testar entrega (ping assinado) | `POST /config/webhook-eventos/teste` | afirma que a API tentou e disse o resultado, não que o destino aceitou |
+| BC-106 | Remover inscrição de eventos | `DELETE /config/webhook-eventos` | limpa o que o BC-102 criou |
 
 > **BC-088 fechou uma ausência de homologação, não só uma linha de matriz.**
 > `revisar_lote_cobv` existia no mixin BACEN e o router não expunha, então
@@ -347,7 +352,7 @@ valendo, mesmo sem o proxy que os originou.
 
 **BC-087 é o menos óbvio e o mais importante.** O evento não vai do banco para o
 Consumidor: é *banco → Cobranca-API → Consumidor*, com `resolve_callback`
-achando o dono do tenant e `forward_event` assinando em HMAC-SHA256. As três
+lendo a inscrição do tenant (`/config/webhook-eventos`, BC-102) e `forward_event` assinando em HMAC-SHA256. As três
 peças já existem — muda só o `service` no cadastro —, mas nenhuma foi exercitada
 com `CHECKOUT`.
 

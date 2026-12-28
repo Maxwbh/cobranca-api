@@ -14,21 +14,19 @@ def test_sign_is_deterministic_hmac_sha256():
     assert forwarder.sign(body, "segredo") == expected
 
 
-def test_forward_noop_sem_url(monkeypatch):
-    monkeypatch.delenv("EVENT_WEBHOOK_URL", raising=False)
+def test_forward_noop_sem_url():
     assert forwarder.forward_event({"event": "x"}) is False
 
 
 @respx.mock
 def test_forward_posts_signed_event(monkeypatch):
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumer.test/webhooks/boleto-api")
-    monkeypatch.setenv("EVENT_WEBHOOK_SECRET", "segredo")
     route = respx.post("https://consumer.test/webhooks/boleto-api").mock(
         return_value=httpx.Response(200)
     )
 
     event = {"event": "cobranca.atualizada", "id": "X1", "status": "liquidado"}
-    assert forwarder.forward_event(event) is True
+    assert forwarder.forward_event(event, url="https://consumer.test/webhooks/boleto-api",
+                                  secret="segredo") is True
 
     sent = route.calls.last.request
     # assinatura confere com o corpo bruto enviado
@@ -38,8 +36,7 @@ def test_forward_posts_signed_event(monkeypatch):
 
 @respx.mock
 def test_forward_override_por_chamada(monkeypatch):
-    # override por chamada (callback por tenant) ignora o env global
-    monkeypatch.delenv("EVENT_WEBHOOK_URL", raising=False)
+    # o destino é sempre o da chamada (a inscrição do tenant)
     route = respx.post("https://tenant-cb.test/hook").mock(return_value=httpx.Response(204))
     ok = forwarder.forward_event({"event": "x"}, url="https://tenant-cb.test/hook", secret="s")
     assert ok is True
@@ -50,6 +47,5 @@ def test_forward_override_por_chamada(monkeypatch):
 
 @respx.mock
 def test_forward_retorna_false_em_erro(monkeypatch):
-    monkeypatch.setenv("EVENT_WEBHOOK_URL", "https://consumer.test/hook")
     respx.post("https://consumer.test/hook").mock(return_value=httpx.Response(500))
-    assert forwarder.forward_event({"event": "x"}) is False
+    assert forwarder.forward_event({"event": "x"}, url="https://consumer.test/hook") is False

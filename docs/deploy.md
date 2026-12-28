@@ -53,6 +53,7 @@ Compose, Kubernetes, Cloud Run, Fly.io, Render, ECS, a sua máquina.
 
 | Variável | Default | Para quê |
 |---|---|---|
+| `AMBIENTE` | homologação | **`producao` liga a produção dos bancos.** Sem ela, toda chamada a banco vai para o sandbox, e o Itaú (sem sandbox conhecido) é recusado. Confira em `GET /bancos` → `ambiente` |
 | `PORT` | `8000` | Porta que o uvicorn escuta |
 | `LOG_LEVEL` | `info` | Vira o `--log-level` do uvicorn |
 | `CREDENTIAL_DB_PATH` | `/app/data/credentials.db` | Cofre SQLite dos tokens `bapi_` |
@@ -145,6 +146,7 @@ produto é self-hosted, e em desenvolvimento o endereço é `http://localhost:80
 ## ✅ Checklist
 
 - [ ] Imagem fixada numa versão (não `latest`) em produção
+- [ ] `AMBIENTE=producao` **só** na instalação de produção — e `GET /bancos` mostrando `"ambiente": {"nome": "producao"}` e as `base_url` dos bancos certas
 - [ ] `/health` e `/api/health` respondendo
 - [ ] `/app/data` gravável — volume persistente, ou Postgres para o cofre
 - [ ] Memória compatível com `LOTE_MAX_ITENS`

@@ -34,14 +34,14 @@ import os
 from typing import Any
 
 from app.clients.oauth_mtls import OAuthMtlsClient
+from app.core import ambiente
 from app.providers.bacen_pix import BacenPixAutomaticoMixin, BacenPixMixin, BacenPixRecebidosMixin
 from app.providers.base import BankProvider
 from app.schemas import Cobranca, CobrancaOut, Pagador, Status, WebhookEvent
 
-INTER_BASE = os.environ.get("INTER_BASE_URL", "https://cdpj.partners.bancointer.com.br")
-INTER_AUTH = os.environ.get("INTER_AUTH_URL", f"{INTER_BASE}/oauth/v2/token")
-# Sandbox do banco (há um, ao contrário do que o roadmap supunha):
-#   INTER_BASE_URL=https://cdpj-sandbox.partners.uatinter.co
+# Base e autenticação saem do AMBIENTE da instalação (core/ambiente.py). O
+# sandbox existe, ao contrário do que o roadmap supunha:
+# https://cdpj-sandbox.partners.uatinter.co
 INTER_SCOPES = [
     "boleto-cobranca.read", "boleto-cobranca.write",
     "cob.read", "cob.write", "cobv.read", "cobv.write",
@@ -77,9 +77,10 @@ class InterProvider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMix
         conta = self.account_config.get("conta_corrente") or self.credentials.get("conta_corrente")
         if conta:
             headers["x-conta-corrente"] = str(conta)
+        base, auth = ambiente.endereco("inter")
         return OAuthMtlsClient(
-            base_url=INTER_BASE,
-            auth_url=INTER_AUTH,
+            base_url=base,
+            auth_url=auth,
             client_id=self.credencial("client_id"),
             client_secret=self.credentials.get("client_secret", ""),
             pfx_base64=self.credentials.get("pfx_base64", ""),

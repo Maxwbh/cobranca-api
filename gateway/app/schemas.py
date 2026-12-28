@@ -650,6 +650,40 @@ class WebhookBancoIn(BaseModel):
         return validar_url_webhook(v)
 
 
+class InscricaoEventosIn(BaseModel):
+    """Para onde a API manda os eventos deste tenant (liquidação, baixa,
+    conclusão de job). É o consumidor quem diz — a API não guarda destino de
+    consumidor nenhum na própria configuração."""
+
+    model_config = {"extra": "forbid"}
+
+    url: str = campo_url_webhook(
+        "URL **pública e https** do seu sistema que receberá os eventos, por `POST` "
+        "assinado em `X-Signature: sha256=<hmac_sha256(secret, corpo)>`")
+
+    @field_validator("url")
+    @classmethod
+    def _url_alcancavel(cls, v: str) -> str:
+        return validar_url_webhook(v)
+
+
+class InscricaoEventosOut(BaseModel):
+    tenant_id: str
+    url: str
+    secret: str = Field(
+        description="Segredo do HMAC. **Inteiro só na criação e na rotação** — nas "
+                    "demais respostas vem mascarado (`whsec_AbCd…`). Guarde-o: a API "
+                    "não o mostra de novo.")
+    criado_em: str
+    atualizado_em: str
+
+
+class TesteEventosOut(BaseModel):
+    entregue: bool = Field(description="O seu sistema respondeu 2xx")
+    status_code: int | None = Field(default=None, description="Status que o seu sistema respondeu")
+    erro: str | None = Field(default=None, description="Por que não chegou, quando não chegou")
+
+
 class WebhookPixIn(BaseModel):
     """Webhook BACEN por chave — o banco chama a URL quando um Pix cai na chave.
 

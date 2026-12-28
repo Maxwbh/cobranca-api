@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cobranca-API",
-    "description": "Servicio único de cobranza **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter** 077 · **Itaú** 341) **y 19 OFF** mediante la engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) embebida.\n\nItaú entra con el provider REST implementado y **apagado por defecto** (`ITAU_REGISTERED_READY`): sin la flag, emite por la engine, que tiene el layout 341. `GET /bancos` dice qué hace **esta instalación** con cada uno.\n\n**Dos ejes, dos campos:** `provider` es el **camino** — `on` (API del banco) u `off` (engine pyCobrança) — y `banco` es la **institución** (`c6`, `sicoob`, `itau`, `banco_brasil`…). Cambiar de camino es cambiar `provider`; el `banco` queda. El nombre del banco en `provider` (`provider=c6`) sigue aceptado como **alias heredado** y sale en la 4.0.0.\n\n**No todo banco hace todo** — y eso es dato, no párrafo: `GET /bancos` devuelve las capacidades por **introspección de las clases de provider**, así que la lista no puede envejecer. Dice también qué hace **esta instalación** con cada banco (`registrado_pronto`, `fallback_offline`, `caminho_efetivo`) — capacidad del banco y camino de la instalación son cosas distintas. Pedirle al banco algo que no ofrece responde `422` diciendo **adónde ir**, nunca `500`.\n\n**Superficie offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sin banco online, generada **nativamente** por pyCobrança en el propio proceso (sin sidecar) y sin autenticación — documentación propia en [**Swagger Offline → `/api/docs`**](./offline.html) ([spec](./openapi-offline.yaml)).\n\n**Producto standalone** consumido por múltiples sistemas; alcance por `tenant_id`. **Instalación en una línea** — imagen lista publicada en cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`. Documentación completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\n### Emisión en lote — qué camino usar\n\n| Volumen | Camino | Qué devuelve |\n|---|---|---|\n| hasta **200** | `POST /api/boleto/multi` | **un PDF** con el lote (sincrónico) |\n| hasta **200** | `POST /jobs/boletos` | **202 + `job_id`**: artefactos, estado y webhook |\n| más de 200 | dividir en jobs de hasta 200 | ambos responden **413** por encima del tope |\n\n`LOTE_MAX_ITENS` y `JOB_MAX_ITENS` (default **200**) limitan los **dos** caminos. El límite protege **memoria** — el PDF del lote se monta en RAM —, no tiempo: el costo por boleto es el mismo lote a lote.\n\n**Referencia medida** (HML, free tier, engine offline): ~**65 ms por boleto**, estable de 50 a 200 ítems — 100 boletos ≈ 7 s, 200 ≈ 14 s. El job **no es más rápido** (misma engine, `BackgroundTasks` en el mismo proceso): devuelve en ~0,4 s en vez de retener la conexión, y entrega estado consultable, artefactos con `sha256` y webhook de conclusión.\n\n**Push de eventos (salida, no es un path de esta API):** al recibir el webhook del banco, el gateway envía el evento normalizado (`WebhookEvent`) por `POST` al consumidor dueño del tenant, firmado en `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. Destino por tenant vía `SUB__<tenant>__URL/SECRET`, con fallback global `EVENT_WEBHOOK_URL/SECRET`.\n\n**Respuestas `dict` (passthrough):** las rutas Pix/Pix Automático/extracto/conciliación devuelven el cuerpo del banco tal como vino (estándar BACEN/documentación del banco), sin re-tipado — el contrato es el del banco; el gateway normaliza autenticación, multi-tenant y errores.\n\n### Cómo probar (servicio único)\n\n```bash\n# 1. Las dos superficies en la misma URL\ncurl {base}/health          # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline en PDF (sin credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode 'type=pdf' --data-urlencode 'data={...json del boleto...}' -o boleto.pdf\n\n# 3. Cobranza registrada (tras POST /credenciais -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer bapi_...' \\\n  -H 'Content-Type: application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentación oficial de los bancos:** [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/) · [Pix BACEN](https://bacen.github.io/pix-api/) — guías de integración por banco (incl. catálogo de servicios): [repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).",
+    "description": "Servicio único de cobranza **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter** 077 · **Itaú** 341) **y 19 OFF** mediante la engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) embebida.\n\nItaú entra con el provider REST implementado y **apagado por defecto** (`ITAU_REGISTERED_READY`): sin la flag, emite por la engine, que tiene el layout 341. `GET /bancos` dice qué hace **esta instalación** con cada uno.\n\n**Dos ejes, dos campos:** `provider` es el **camino** — `on` (API del banco) u `off` (engine pyCobrança) — y `banco` es la **institución** (`c6`, `sicoob`, `itau`, `banco_brasil`…). Cambiar de camino es cambiar `provider`; el `banco` queda. El nombre del banco en `provider` (`provider=c6`) sigue aceptado como **alias heredado** y sale en la 4.0.0.\n\n**No todo banco hace todo** — y eso es dato, no párrafo: `GET /bancos` devuelve las capacidades por **introspección de las clases de provider**, así que la lista no puede envejecer. Dice también qué hace **esta instalación** con cada banco (`registrado_pronto`, `fallback_offline`, `caminho_efetivo`) — capacidad del banco y camino de la instalación son cosas distintas. Pedirle al banco algo que no ofrece responde `422` diciendo **adónde ir**, nunca `500`.\n\n**Superficie offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sin banco online, generada **nativamente** por pyCobrança en el propio proceso (sin sidecar) y sin autenticación — documentación propia en [**Swagger Offline → `/api/docs`**](./offline.html) ([spec](./openapi-offline.yaml)).\n\n**Producto standalone** consumido por múltiples sistemas; alcance por `tenant_id`. **Instalación en una línea** — imagen lista publicada en cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`. Documentación completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\n### Emisión en lote — qué camino usar\n\n| Volumen | Camino | Qué devuelve |\n|---|---|---|\n| hasta **200** | `POST /api/boleto/multi` | **un PDF** con el lote (sincrónico) |\n| hasta **200** | `POST /jobs/boletos` | **202 + `job_id`**: artefactos, estado y webhook |\n| más de 200 | dividir en jobs de hasta 200 | ambos responden **413** por encima del tope |\n\n`LOTE_MAX_ITENS` y `JOB_MAX_ITENS` (default **200**) limitan los **dos** caminos. El límite protege **memoria** — el PDF del lote se monta en RAM —, no tiempo: el costo por boleto es el mismo lote a lote.\n\n**Referencia medida** (HML, free tier, engine offline): ~**65 ms por boleto**, estable de 50 a 200 ítems — 100 boletos ≈ 7 s, 200 ≈ 14 s. El job **no es más rápido** (misma engine, `BackgroundTasks` en el mismo proceso): devuelve en ~0,4 s en vez de retener la conexión, y entrega estado consultable, artefactos con `sha256` y webhook de conclusión.\n\n**Push de eventos (salida, no es un path de esta API):** al recibir el webhook del banco, el gateway envía el evento normalizado (`WebhookEvent`) por `POST` al consumidor dueño del tenant, firmado en `X-Signature: sha256=<hmac_sha256(secret, raw_body)>`. El destino es el que el **consumidor** inscribió en `PUT /config/webhook-eventos` (con el token `bapi_` del tenant); sin inscripción, el evento no va a nadie. No hay destino global en la configuración de la API.\n\n**Respuestas `dict` (passthrough):** las rutas Pix/Pix Automático/extracto/conciliación devuelven el cuerpo del banco tal como vino (estándar BACEN/documentación del banco), sin re-tipado — el contrato es el del banco; el gateway normaliza autenticación, multi-tenant y errores.\n\n### Cómo probar (servicio único)\n\n```bash\n# 1. Las dos superficies en la misma URL\ncurl {base}/health          # gateway\ncurl {base}/api/health      # engine offline (pyCobrança)\n\n# 2. Boleto offline en PDF (sin credencial)\ncurl -G {base}/api/boleto --data-urlencode 'bank=banco_brasil' \\\n  --data-urlencode 'type=pdf' --data-urlencode 'data={...json del boleto...}' -o boleto.pdf\n\n# 3. Cobranza registrada (tras POST /credenciais -> token bapi_)\ncurl -X POST {base}/cobranca -H 'Authorization: Bearer bapi_...' \\\n  -H 'Content-Type: application/json' -d '{...CobrancaIn...}'\n```\n\n---\n\n**Documentación oficial de los bancos:** [C6 Bank](https://developers.c6bank.com.br) · [Sicoob](https://developers.sicoob.com.br/portal/) · [Pix BACEN](https://bacen.github.io/pix-api/) — guías de integración por banco (incl. catálogo de servicios): [repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).",
     "contact": {
       "name": "Maxwell da Silva Oliveira — M&S do Brasil",
       "url": "https://msbrasil.inf.br/",
@@ -30,6 +30,23 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "ambiente": {
+                      "properties": {
+                        "nome": {
+                          "type": "string",
+                          "enum": [
+                            "homologacao",
+                            "producao"
+                          ]
+                        },
+                        "variavel": {
+                          "type": "string",
+                          "example": "AMBIENTE"
+                        }
+                      },
+                      "type": "object",
+                      "description": "Producción u homologación — lo decide la instalación (`AMBIENTE=producao`), nunca quien llama. Sin la variable, homologación: los bancos se llaman en el sandbox."
+                    },
                     "caminhos": {
                       "type": "object",
                       "description": "Qué significan `on` y `off`, y el alias heredado."
@@ -94,6 +111,12 @@
                             "type": "string",
                             "description": "Slug de la engine usado cuando el `on` se degrada.",
                             "example": "banco_c6",
+                            "nullable": true
+                          },
+                          "base_url": {
+                            "type": "string",
+                            "description": "Dirección del banco que ESTA instalación usa, en su ambiente (ver `ambiente` arriba). `null` cuando el banco no tiene camino ON o no tiene dirección en este ambiente — Itaú en homologación se rechaza, no se desvía a producción.",
+                            "example": "https://sandbox.sicoob.com.br/sicoob/sandbox",
                             "nullable": true
                           },
                           "flag": {
@@ -162,6 +185,7 @@
                   "additionalProperties": true,
                   "type": "object",
                   "required": [
+                    "ambiente",
                     "caminhos",
                     "autenticacao_api",
                     "bancos"
@@ -13325,13 +13349,782 @@
         ]
       }
     },
+    "/config/webhook-eventos": {
+      "put": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Inscribir",
+        "description": "Indica adónde van los eventos de este tenant.\n\n**Creación (`201`)**: la API genera el secreto del HMAC y lo devuelve **entero, una sola vez**. **Cambio de URL (`200`)**: el secreto sigue siendo el mismo y vuelve enmascarado — para cambiarlo, use `POST /config/webhook-eventos/segredo`.\n\nSin inscripción, los eventos del tenant no van a nadie.",
+        "operationId": "inscrever_config_webhook_eventos_put",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta.",
+              "examples": [
+                "empresa_123"
+              ],
+              "title": "Tenant Id"
+            },
+            "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)",
+              "title": "Authorization"
+            },
+            "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InscricaoEventosIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta exitosa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscricaoEventosOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Inscripción creada — el `secret` viene entero, solo ahora",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscricaoEventosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Tres orígenes, distinguibles por el cuerpo:\n\n1. **Validación del contrato** (`detail` en lista) — el cuerpo o la query no coinciden con el schema;\n2. **Capacidad ausente** (`detail` en texto) — el banco no ofrece la operación; el mensaje dice adónde ir. Verifique en `GET /bancos`;\n3. **El banco rechazó los datos** (`400`/`422`/`405` en el upstream) — trae `upstream` con la respuesta original. Reintentar igual no resuelve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token `bapi_` ausente de la bóveda, inválido o revocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token no es de este par tenant+**banco**. El `bapi_` ata a los dos: un token del C6 en una ruta del Sicoob se rechaza a propósito, y lo mismo vale para el token de otro tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado en el banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto en el banco: ya existe, o el estado no lo permite. Incluye el **registro asincrónico en la CIP aún en curso** (`ProcessamentoPendente`) — en ese caso es transitorio y la misma llamada funciona en instantes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Credenciales: ausentes en la bóveda para el par tenant/**banco** (la credencial es de la institución, no del camino), o rechazadas por el banco. Todo error en el endpoint de **token** responde `424`, cualquiera sea el status del banco — Inter, por ejemplo, devuelve `400` para `client_credentials` inválido, y llamar a eso payload inválido manda a buscar el defecto en el lugar equivocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes del banco alcanzado. El `Retry-After` se reenvía cuando el banco lo manda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falla del banco (`5xx` o status no mapeado) — reintentar con backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Banco no disponible o tiempo agotado (red/timeout).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "TokenBapi": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Consultar",
+        "description": "La inscripción del tenant, con el secreto **enmascarado**.",
+        "operationId": "consultar_config_webhook_eventos_get",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta.",
+              "examples": [
+                "empresa_123"
+              ],
+              "title": "Tenant Id"
+            },
+            "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)",
+              "title": "Authorization"
+            },
+            "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta exitosa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscricaoEventosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Tres orígenes, distinguibles por el cuerpo:\n\n1. **Validación del contrato** (`detail` en lista) — el cuerpo o la query no coinciden con el schema;\n2. **Capacidad ausente** (`detail` en texto) — el banco no ofrece la operación; el mensaje dice adónde ir. Verifique en `GET /bancos`;\n3. **El banco rechazó los datos** (`400`/`422`/`405` en el upstream) — trae `upstream` con la respuesta original. Reintentar igual no resuelve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token `bapi_` ausente de la bóveda, inválido o revocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token no es de este par tenant+**banco**. El `bapi_` ata a los dos: un token del C6 en una ruta del Sicoob se rechaza a propósito, y lo mismo vale para el token de otro tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado en el banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto en el banco: ya existe, o el estado no lo permite. Incluye el **registro asincrónico en la CIP aún en curso** (`ProcessamentoPendente`) — en ese caso es transitorio y la misma llamada funciona en instantes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Credenciales: ausentes en la bóveda para el par tenant/**banco** (la credencial es de la institución, no del camino), o rechazadas por el banco. Todo error en el endpoint de **token** responde `424`, cualquiera sea el status del banco — Inter, por ejemplo, devuelve `400` para `client_credentials` inválido, y llamar a eso payload inválido manda a buscar el defecto en el lugar equivocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes del banco alcanzado. El `Retry-After` se reenvía cuando el banco lo manda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falla del banco (`5xx` o status no mapeado) — reintentar con backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Banco no disponible o tiempo agotado (red/timeout).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "TokenBapi": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Eliminar",
+        "description": "Elimina la inscripción: los eventos del tenant dejan de salir.",
+        "operationId": "remover_config_webhook_eventos_delete",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta.",
+              "examples": [
+                "empresa_123"
+              ],
+              "title": "Tenant Id"
+            },
+            "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)",
+              "title": "Authorization"
+            },
+            "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Respuesta exitosa"
+          },
+          "422": {
+            "description": "Tres orígenes, distinguibles por el cuerpo:\n\n1. **Validación del contrato** (`detail` en lista) — el cuerpo o la query no coinciden con el schema;\n2. **Capacidad ausente** (`detail` en texto) — el banco no ofrece la operación; el mensaje dice adónde ir. Verifique en `GET /bancos`;\n3. **El banco rechazó los datos** (`400`/`422`/`405` en el upstream) — trae `upstream` con la respuesta original. Reintentar igual no resuelve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token `bapi_` ausente de la bóveda, inválido o revocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token no es de este par tenant+**banco**. El `bapi_` ata a los dos: un token del C6 en una ruta del Sicoob se rechaza a propósito, y lo mismo vale para el token de otro tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado en el banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto en el banco: ya existe, o el estado no lo permite. Incluye el **registro asincrónico en la CIP aún en curso** (`ProcessamentoPendente`) — en ese caso es transitorio y la misma llamada funciona en instantes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Credenciales: ausentes en la bóveda para el par tenant/**banco** (la credencial es de la institución, no del camino), o rechazadas por el banco. Todo error en el endpoint de **token** responde `424`, cualquiera sea el status del banco — Inter, por ejemplo, devuelve `400` para `client_credentials` inválido, y llamar a eso payload inválido manda a buscar el defecto en el lugar equivocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes del banco alcanzado. El `Retry-After` se reenvía cuando el banco lo manda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falla del banco (`5xx` o status no mapeado) — reintentar con backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Banco no disponible o tiempo agotado (red/timeout).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "TokenBapi": []
+          }
+        ]
+      }
+    },
+    "/config/webhook-eventos/segredo": {
+      "post": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Rotar",
+        "description": "Genera un secreto nuevo y lo devuelve **entero, una sola vez**. El anterior deja de valer en el acto: cámbielo en su sistema antes del próximo evento.",
+        "operationId": "rotacionar_config_webhook_eventos_segredo_post",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta.",
+              "examples": [
+                "empresa_123"
+              ],
+              "title": "Tenant Id"
+            },
+            "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)",
+              "title": "Authorization"
+            },
+            "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta exitosa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscricaoEventosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Tres orígenes, distinguibles por el cuerpo:\n\n1. **Validación del contrato** (`detail` en lista) — el cuerpo o la query no coinciden con el schema;\n2. **Capacidad ausente** (`detail` en texto) — el banco no ofrece la operación; el mensaje dice adónde ir. Verifique en `GET /bancos`;\n3. **El banco rechazó los datos** (`400`/`422`/`405` en el upstream) — trae `upstream` con la respuesta original. Reintentar igual no resuelve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token `bapi_` ausente de la bóveda, inválido o revocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token no es de este par tenant+**banco**. El `bapi_` ata a los dos: un token del C6 en una ruta del Sicoob se rechaza a propósito, y lo mismo vale para el token de otro tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado en el banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto en el banco: ya existe, o el estado no lo permite. Incluye el **registro asincrónico en la CIP aún en curso** (`ProcessamentoPendente`) — en ese caso es transitorio y la misma llamada funciona en instantes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Credenciales: ausentes en la bóveda para el par tenant/**banco** (la credencial es de la institución, no del camino), o rechazadas por el banco. Todo error en el endpoint de **token** responde `424`, cualquiera sea el status del banco — Inter, por ejemplo, devuelve `400` para `client_credentials` inválido, y llamar a eso payload inválido manda a buscar el defecto en el lugar equivocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes del banco alcanzado. El `Retry-After` se reenvía cuando el banco lo manda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falla del banco (`5xx` o status no mapeado) — reintentar con backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Banco no disponible o tiempo agotado (red/timeout).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "TokenBapi": []
+          }
+        ]
+      }
+    },
+    "/config/webhook-eventos/teste": {
+      "post": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Probar",
+        "description": "Envía ahora un evento `ping` firmado a la URL inscrita y dice qué respondió su sistema. Sirve para validar el HMAC antes del primer evento real. No entra en la cola de reentrega.",
+        "operationId": "testar_config_webhook_eventos_teste_post",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta.",
+              "examples": [
+                "empresa_123"
+              ],
+              "title": "Tenant Id"
+            },
+            "description": "Identificador del tenant — es el que resuelve las credenciales del banco en la bóveda. No es el número de cuenta."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)",
+              "title": "Authorization"
+            },
+            "description": "Bearer bapi_... — un token del `POST /credenciais` de este tenant (de cualquier banco)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta exitosa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TesteEventosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Tres orígenes, distinguibles por el cuerpo:\n\n1. **Validación del contrato** (`detail` en lista) — el cuerpo o la query no coinciden con el schema;\n2. **Capacidad ausente** (`detail` en texto) — el banco no ofrece la operación; el mensaje dice adónde ir. Verifique en `GET /bancos`;\n3. **El banco rechazó los datos** (`400`/`422`/`405` en el upstream) — trae `upstream` con la respuesta original. Reintentar igual no resuelve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token `bapi_` ausente de la bóveda, inválido o revocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token no es de este par tenant+**banco**. El `bapi_` ata a los dos: un token del C6 en una ruta del Sicoob se rechaza a propósito, y lo mismo vale para el token de otro tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado en el banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto en el banco: ya existe, o el estado no lo permite. Incluye el **registro asincrónico en la CIP aún en curso** (`ProcessamentoPendente`) — en ese caso es transitorio y la misma llamada funciona en instantes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Credenciales: ausentes en la bóveda para el par tenant/**banco** (la credencial es de la institución, no del camino), o rechazadas por el banco. Todo error en el endpoint de **token** responde `424`, cualquiera sea el status del banco — Inter, por ejemplo, devuelve `400` para `client_credentials` inválido, y llamar a eso payload inválido manda a buscar el defecto en el lugar equivocado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes del banco alcanzado. El `Retry-After` se reenvía cuando el banco lo manda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falla del banco (`5xx` o status no mapeado) — reintentar con backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Banco no disponible o tiempo agotado (red/timeout).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDoBanco"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "TokenBapi": []
+          }
+        ]
+      }
+    },
     "/webhooks/{banco}": {
       "post": {
         "tags": [
           "webhooks"
         ],
         "summary": "Recibir",
-        "description": "Webhook global (consumidor único / destino default).\n\nExige `WEBHOOK_TOKEN__<BANCO>` (o el opt-out explícito). **Sin tenant en la\nruta no hay confirmación en el banco** — la bóveda es por tenant; prefiera la\nruta con tenant si el status necesita verificarse.",
+        "description": "Webhook sin tenant en la ruta: el evento se normaliza y se devuelve, pero **no se reenvía a nadie** — el destino es por tenant (`/config/webhook-eventos`), y aquí no hay tenant.\n\nExige `WEBHOOK_TOKEN__<BANCO>` (o el opt-out explícito). Tampoco **hay confirmación en el banco** — la bóveda es por tenant. Registre en el banco la ruta con tenant: `/webhooks/{banco}/{tenant_id}`.",
         "operationId": "receber_webhooks__banco__post",
         "parameters": [
           {
@@ -14853,6 +15646,59 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "InscricaoEventosIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "URL **pública y https** de su sistema que recibirá los eventos, por `POST` firmado en `X-Signature: sha256=<hmac_sha256(secret, cuerpo)>`",
+            "examples": [
+              "https://api.minhaempresa.com.br/webhooks/c6/empresa_123"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "InscricaoEventosIn",
+        "description": "Adónde la API envía los eventos de este tenant (liquidación, baja, conclusión de job). Lo dice el consumidor — la API no guarda el destino de ningún consumidor en su propia configuración."
+      },
+      "InscricaoEventosOut": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "Secreto del HMAC. **Entero solo en la creación y en la rotación** — en las demás respuestas viene enmascarado (`whsec_AbCd…`). Guárdelo: la API no lo vuelve a mostrar."
+          },
+          "criado_em": {
+            "type": "string",
+            "title": "Criado Em"
+          },
+          "atualizado_em": {
+            "type": "string",
+            "title": "Atualizado Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "url",
+          "secret",
+          "criado_em",
+          "atualizado_em"
+        ],
+        "title": "InscricaoEventosOut"
+      },
       "JurosPor": {
         "type": "string",
         "enum": [
@@ -15616,6 +16462,44 @@
         "title": "StatusItem",
         "description": "Estados posibles de un ítem — el vocabulario cerrado del filtro."
       },
+      "TesteEventosOut": {
+        "properties": {
+          "entregue": {
+            "type": "boolean",
+            "title": "Entregue",
+            "description": "Su sistema respondió 2xx"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Code",
+            "description": "Status que respondió su sistema"
+          },
+          "erro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro",
+            "description": "Por qué no llegó, cuando no llegó"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entregue"
+        ],
+        "title": "TesteEventosOut"
+      },
       "TipoCartao": {
         "type": "string",
         "enum": [
@@ -15989,7 +16873,7 @@
     },
     {
       "name": "config",
-      "description": "Configuraciones EN el banco: URL de webhook (boleto y Pix por clave). Registro de webhook de boleto en **C6** y en **Inter**; Sicoob no expone la ruta (responde `422`). El de Pix por clave es BACEN, igual en todos. Docs oficiales: [C6 Notificações](https://developers.c6bank.com.br/apis/notifications) · [Inter](https://developers.bancointer.com.br/) · [webhook Pix BACEN](https://bacen.github.io/pix-api/)."
+      "description": "Adónde van los eventos: `/config/webhook-eventos` es la inscripción de **su** sistema en los eventos del tenant (URL + secreto del HMAC, generado aquí). Configuraciones EN el banco: URL de webhook (boleto y Pix por clave). Registro de webhook de boleto en **C6** y en **Inter**; Sicoob no expone la ruta (responde `422`). El de Pix por clave es BACEN, igual en todos. Docs oficiales: [C6 Notificações](https://developers.c6bank.com.br/apis/notifications) · [Inter](https://developers.bancointer.com.br/) · [webhook Pix BACEN](https://bacen.github.io/pix-api/)."
     },
     {
       "name": "jobs",
