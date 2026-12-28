@@ -221,7 +221,7 @@ postman/               # requests com IDs de rastreabilidade (BC-xxx)
 | Processos no container | 1 |
 | Providers REST | 4 (C6, Sicoob, Inter, Itaú) |
 | Bancos no caminho offline | 19 |
-| Rotas online (`/docs`) | 70 |
+| Rotas online (`/docs`) | 75 |
 
 <!--
 Quatro linhas saíram desta tabela: módulos, linhas de código, total de testes e

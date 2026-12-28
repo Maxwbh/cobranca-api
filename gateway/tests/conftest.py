@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from fastapi.testclient import TestClient
 
-from app.core import idempotency, outbox
+from app.core import idempotency, outbox, subscriptions
 from app.main import app
 
 
@@ -51,9 +51,11 @@ def stores_isolados(tmp_path, monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
+    subscriptions.reset_inscricoes()
     yield
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
+    subscriptions.reset_inscricoes()
 
 
 @pytest.fixture
