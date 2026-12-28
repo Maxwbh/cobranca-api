@@ -28,8 +28,8 @@ publica como uso correto.
 
 | | Base |
 |---|---|
-| **Produção** | `https://cdpj.partners.bancointer.com.br` — só com `AMBIENTE=producao` |
-| **Sandbox** | `https://cdpj-sandbox.partners.uatinter.co` — o padrão |
+| **Produção** | `https://cdpj.partners.bancointer.com.br` — só com credencial de `"ambiente": "producao"` |
+| **Sandbox** | `https://cdpj-sandbox.partners.uatinter.co` — o padrão (credencial sem `ambiente`, ou `homologacao`) |
 
 **Há sandbox** — o que muda o plano: dá para fazer o mesmo roteiro de
 homologação contra a API que fizemos no C6, antes de qualquer conta de produção.

@@ -71,16 +71,18 @@ for env_alvo, env_fonte in (
     valor = os.environ.get(env_fonte, "")
     if valor:
         os.environ[f"VAULT__{TENANT}__c6__{env_alvo}"] = valor
-# Sem isto o provider=c6 cai no fallback CNAB offline e a homologação atestaria
-# o caminho errado.
-os.environ["C6_REGISTERED_READY"] = "true"
+# O ambiente é da credencial: `homologacao` leva ao sandbox
+# (`baas-api-sandbox.c6bank.info`) e à carteira 21. É o padrão sem ele; gravado
+# aqui, o roteiro de sandbox não depende do padrão. Até 12/2026 este roteiro
+# ligava `C6_REGISTERED_READY` (sem ela, `provider=c6` caía no CNAB offline) e
+# fixava `C6_BILLING_SCHEME=21` no serviço; nenhuma das duas é lida mais.
+os.environ.setdefault(f"VAULT__{TENANT}__c6__ambiente", "homologacao")
 # O webhook de entrada é FAIL-CLOSED desde a 2.2.0: sem WEBHOOK_TOKEN__C6 a
 # rota responde 401 antes de olhar o corpo. O roteiro configura o token e o
 # envia em C_05_01 — igual a produção, onde a URL cadastrada no banco carrega
 # ?token=<segredo>. Sem isto o caso atestaria o contrato antigo, que não existe
 # mais.
 os.environ.setdefault("WEBHOOK_TOKEN__C6", "roteiro-c6")
-os.environ.setdefault("C6_BILLING_SCHEME", "21")
 
 CHAVE_PIX = os.environ.get("C6_SANDBOX_CHAVE_PIX", "")
 VENC = (date.today() + timedelta(days=30)).isoformat()

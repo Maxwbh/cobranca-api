@@ -39,7 +39,7 @@ from app.providers.bacen_pix import BacenPixAutomaticoMixin, BacenPixMixin, Bace
 from app.providers.base import BankProvider
 from app.schemas import Cobranca, CobrancaOut, Pagador, Status, WebhookEvent
 
-# Base e autenticação saem do AMBIENTE da instalação (core/ambiente.py). O
+# Base e autenticação saem do ambiente da credencial (core/ambiente.py). O
 # sandbox existe, ao contrário do que o roadmap supunha:
 # https://cdpj-sandbox.partners.uatinter.co
 INTER_SCOPES = [
@@ -77,7 +77,7 @@ class InterProvider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMix
         conta = self.account_config.get("conta_corrente") or self.credentials.get("conta_corrente")
         if conta:
             headers["x-conta-corrente"] = str(conta)
-        base, auth = ambiente.endereco("inter")
+        base, auth = ambiente.endereco("inter", self.ambiente)
         return OAuthMtlsClient(
             base_url=base,
             auth_url=auth,

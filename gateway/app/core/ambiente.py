@@ -1,32 +1,41 @@
-# Produção ou homologação: quem decide é a API, numa variável só.
+# Produção ou homologação: quem diz é o CHAMADOR, na credencial. A API valida.
 #
-# Até 12/2026 cada banco escolhia sozinho, cada um pela sua variável e com o
-# seu padrão: o C6 caía no sandbox sem `C6_BASE_URL`, e Sicoob, Inter e Itaú
-# caíam na PRODUÇÃO sem `SICOOB_BASE_URL`, `INTER_BASE_URL`, `ITAU_BASE_URL`.
-# Uma instalação de homologação que esquecesse uma delas, com credencial real
-# na mão, emitia cobrança de verdade — e nada na resposta dizia isso.
+# Até 12/2026 cada banco escolhia sozinho, pela sua variável de ambiente e com o
+# seu padrão: sem `SICOOB_BASE_URL`, `INTER_BASE_URL` ou `ITAU_BASE_URL`, a
+# chamada ia para a PRODUÇÃO desses bancos. Depois, por pouco tempo, uma
+# variável do serviço (`AMBIENTE`) decidia por todos os consumidores de uma vez
+# — o que amarrava a instalação a um ambiente só, e o consumidor não tinha voz.
 #
-# Agora:
-# - `AMBIENTE=producao` é a ÚNICA forma de falar com a produção dos bancos.
-#   Sem a variável, ou com qualquer outro valor, é homologação;
-# - o endereço de cada banco sai desta tabela, pelo ambiente;
-# - `<BANCO>_BASE_URL` / `<BANCO>_AUTH_URL` continuam valendo, mas só para
-#   apontar a um mock ou túnel — não escolhem o ambiente;
-# - banco sem sandbox conhecido (Itaú) é RECUSADO em homologação, em vez de
-#   cair na produção calado.
+# Agora o ambiente é **propriedade da credencial**: credencial de produção e de
+# sandbox já são outras (certificado, client_id), então é nela que ele mora.
+# - `POST /credenciais` recebe `ambiente` (`homologacao` | `producao`) e o grava
+#   cifrado junto das credenciais; toda chamada com aquele token vai para lá;
+# - quem manda `credentials` no corpo ou em `X-Bank-Credentials` põe
+#   `"ambiente"` junto;
+# - sem ambiente, é homologação: errar para o lado do sandbox custa um erro do
+#   banco, errar para o lado da produção custa uma cobrança de verdade;
+# - valor desconhecido é recusado (`422`), e não adivinhado;
+# - banco sem sandbox conhecido (Itaú) é recusado em homologação, em vez de cair
+#   na produção calado.
 #
-# Quem consome a API não escolhe o ambiente: ele é da instalação.
+# Nada disto lê variável do serviço: o endereço sai desta tabela e do ambiente
+# da credencial, e a carteira do C6 de `account_config.billing_scheme`. As
+# antigas `<BANCO>_BASE_URL`/`_AUTH_URL` e `C6_BILLING_SCHEME` deixaram de valer
+# — uma variável esquecida apontando para outro lugar decidia por todos.
 from __future__ import annotations
 
-import os
+from typing import Any
 
 HOMOLOGACAO = "homologacao"
 PRODUCAO = "producao"
 
-#: Grafias aceitas para produção. Qualquer outra coisa — inclusive erro de
-#: digitação — é homologação: errar para o lado do sandbox custa um erro do
-#: banco, errar para o lado da produção custa uma cobrança de verdade.
-_PRODUCAO = {"producao", "produção", "production", "prd", "prod"}
+#: Grafias aceitas. Qualquer outro valor é erro do chamador, não um palpite.
+_SINONIMOS = {
+    HOMOLOGACAO: HOMOLOGACAO, "homologação": HOMOLOGACAO, "hml": HOMOLOGACAO,
+    "sandbox": HOMOLOGACAO,
+    PRODUCAO: PRODUCAO, "produção": PRODUCAO, "production": PRODUCAO,
+    "prd": PRODUCAO, "prod": PRODUCAO,
+}
 
 #: banco -> ambiente -> (base, auth). `None` = o banco não tem esse ambiente
 #: conhecido aqui. `{base}` na auth é substituído pela base em uso.
@@ -57,44 +66,57 @@ ENDERECOS: dict[str, dict[str, tuple[str, str] | None]] = {
 CARTEIRA_C6 = {HOMOLOGACAO: "21", PRODUCAO: "15"}
 
 
+class AmbienteInvalido(ValueError):
+    """`ambiente` com valor que a API não reconhece. `ValueError` porque os
+    routers já traduzem esse erro de montagem do provider em 422."""
+
+
 class AmbienteSemSandbox(ValueError):
-    """O banco não tem endereço de homologação conhecido. É `ValueError`
-    porque os routers já traduzem esse erro de montagem do provider em 422."""
+    """O banco não tem endereço de homologação conhecido."""
 
 
-def ambiente() -> str:
-    """`producao` só com `AMBIENTE` dizendo isso; senão `homologacao`."""
-    valor = os.environ.get("AMBIENTE", "").strip().lower()
-    return PRODUCAO if valor in _PRODUCAO else HOMOLOGACAO
+def normalizar(valor: Any) -> str:
+    """`homologacao` ou `producao`. Ausente/vazio é homologação; desconhecido,
+    `AmbienteInvalido`."""
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return HOMOLOGACAO
+    chave = str(valor).strip().lower()
+    if chave not in _SINONIMOS:
+        raise AmbienteInvalido(
+            f"ambiente '{valor}' inválido: use 'homologacao' ou 'producao' "
+            "(sem ambiente, vale homologação)")
+    return _SINONIMOS[chave]
 
 
-def eh_producao() -> bool:
-    return ambiente() == PRODUCAO
+def da_credencial(credenciais: dict[str, Any] | None) -> str:
+    """O ambiente que a credencial declara (homologação se não declara)."""
+    return normalizar((credenciais or {}).get("ambiente"))
 
 
-def endereco(banco: str) -> tuple[str, str]:
-    """(base, auth) do banco no ambiente desta instalação.
-
-    `<BANCO>_BASE_URL` e `<BANCO>_AUTH_URL` sobrepõem a tabela — para mock ou
-    túnel —, mas não tiram o banco de homologação: o ambiente é só o
-    `AMBIENTE`. Lido na chamada, e não no import, para o diagnóstico descrever
-    o mesmo destino que o cliente HTTP vai usar."""
-    chave = banco.upper()
-    amb = ambiente()
-    base_env = os.environ.get(f"{chave}_BASE_URL", "").strip()
-    auth_env = os.environ.get(f"{chave}_AUTH_URL", "").strip()
-    padrao = ENDERECOS[banco][amb]
-    if padrao is None and not (base_env and auth_env):
+def endereco(banco: str, amb: Any = None) -> tuple[str, str]:
+    """(base, auth) do banco no ambiente pedido. Lido da tabela na chamada,
+    para o diagnóstico descrever o mesmo destino que o cliente HTTP usa."""
+    padrao = ENDERECOS[banco][normalizar(amb)]
+    if padrao is None:
         raise AmbienteSemSandbox(
-            f"o banco '{banco}' não tem sandbox conhecido e esta instalação está em "
-            f"homologação (AMBIENTE={amb}): a chamada iria para a produção. Para "
-            f"homologar, defina {chave}_BASE_URL e {chave}_AUTH_URL com o sandbox do "
-            "banco; para produção, AMBIENTE=producao")
-    base = base_env or padrao[0]
-    auth = auth_env or padrao[1].format(base=base)
-    return base, auth
+            f"o banco '{banco}' não tem sandbox conhecido e a credencial é de "
+            "homologação: a chamada iria para a produção. Para produção, cadastre a "
+            "credencial com ambiente=producao")
+    base, auth = padrao
+    return base, auth.format(base=base)
 
 
-def carteira_c6() -> str:
-    """`C6_BILLING_SCHEME` sobrepõe; senão a carteira do ambiente."""
-    return os.environ.get("C6_BILLING_SCHEME", "").strip() or CARTEIRA_C6[ambiente()]
+def base_ou_none(banco: str, amb: Any = None) -> str | None:
+    """A base do banco no ambiente, ou `None` se ele não tem esse ambiente."""
+    if banco not in ENDERECOS:
+        return None
+    try:
+        return endereco(banco, amb)[0]
+    except AmbienteSemSandbox:
+        return None
+
+
+def carteira_c6(amb: Any = None) -> str:
+    """A carteira padrão do C6 no ambiente; `account_config.billing_scheme`
+    vence, e quem a lê decide isso antes de chamar aqui."""
+    return CARTEIRA_C6[normalizar(amb)]

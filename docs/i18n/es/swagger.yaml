@@ -9,21 +9,21 @@
 textos:
 - pt: "Serviço único de cobrança **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter**\
     \ 077 · **Itaú** 341) **e 19 OFF** pela engine [pyCobrança](https://github.com/Maxwbh/pyCobranca)\
-    \ embutida.\n\nO Itaú entra com o provider REST implementado e **desligado por padrão** (`ITAU_REGISTERED_READY`):\
-    \ sem a flag, ele emite pela engine, que tem o layout 341. `GET /bancos` diz o que **esta instalação**\
-    \ faz com cada um.\n\n**Dois eixos, dois campos:** `provider` é o **caminho** — `on` (API do banco)\
-    \ ou `off` (engine pyCobrança) — e `banco` é a **instituição** (`c6`, `sicoob`, `itau`, `banco_brasil`…).\
-    \ Trocar de caminho é trocar `provider`; o `banco` fica. O nome do banco no `provider` (`provider=c6`)\
-    \ segue aceito como **apelido legado** e sai na 4.0.0.\n\n**Nem todo banco faz tudo** — e isso é dado,\
-    \ não parágrafo: `GET /bancos` devolve as capacidades por **introspecção das classes de provider**,\
-    \ então não há como a lista envelhecer. Ele diz também o que **esta instalação** faz com cada banco\
-    \ (`registrado_pronto`, `fallback_offline`, `caminho_efetivo`) — capacidade do banco e caminho da\
-    \ instalação são coisas diferentes. Pedir ao banco algo que ele não oferece responde `422` dizendo\
-    \ **para onde ir**, nunca `500`.\n\n**Superfície offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos**\
-    \ sem banco online, gerada **nativamente** pela pyCobrança no próprio processo (sem sidecar) e sem\
-    \ autenticação — doc própria em [**Swagger Offline → `/api/docs`**](/api/docs) ([spec](/api/openapi.yaml)).\n\
-    \n**Produto standalone** consumido por múltiplos sistemas; escopo por `tenant_id`. **Instalação em\
-    \ uma linha** — imagem pronta publicada a cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`.\
+    \ embutida.\n\n**Quem chama decide tudo:** o caminho no `provider` (`on`/`off`) e o ambiente (`homologacao`/`producao`)\
+    \ na credencial — nenhuma variável do serviço troca um nem outro. O Itaú `on` é um esqueleto com contrato\
+    \ ainda não confirmado; o layout 341 pela engine é `provider=off`. `GET /bancos` diz os caminhos e\
+    \ os endereços de cada banco.\n\n**Dois eixos, dois campos:** `provider` é o **caminho** — `on` (API\
+    \ do banco) ou `off` (engine pyCobrança) — e `banco` é a **instituição** (`c6`, `sicoob`, `itau`,\
+    \ `banco_brasil`…). Trocar de caminho é trocar `provider`; o `banco` fica. O nome do banco no `provider`\
+    \ (`provider=c6`) segue aceito como **apelido legado** e sai na 4.0.0.\n\n**Nem todo banco faz tudo**\
+    \ — e isso é dado, não parágrafo: `GET /bancos` devolve as capacidades por **introspecção das classes\
+    \ de provider**, então não há como a lista envelhecer. Ele diz também o endereço do banco em cada\
+    \ ambiente (`enderecos`). Pedir ao banco algo que ele não oferece responde `422` dizendo **para onde\
+    \ ir**, nunca `500`.\n\n**Superfície offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sem banco\
+    \ online, gerada **nativamente** pela pyCobrança no próprio processo (sem sidecar) e sem autenticação\
+    \ — doc própria em [**Swagger Offline → `/api/docs`**](/api/docs) ([spec](/api/openapi.yaml)).\n\n\
+    **Produto standalone** consumido por múltiplos sistemas; escopo por `tenant_id`. **Instalação em uma\
+    \ linha** — imagem pronta publicada a cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`.\
     \ Documentação completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\
     \n### Emissão em lote — qual caminho usar\n\n| Volume | Caminho | O que devolve |\n|---|---|---|\n\
     | até **200** | `POST /api/boleto/multi` | **um PDF** com o lote (síncrono) |\n| até **200** | `POST\
@@ -52,22 +52,22 @@ textos:
     \ de serviços): [repositório](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development)."
   es: "Servicio único de cobranza **100% Python** — **4 bancos ON** (**C6** 336 · **Sicoob** 756 · **Inter**\
     \ 077 · **Itaú** 341) **y 19 OFF** mediante la engine [pyCobrança](https://github.com/Maxwbh/pyCobranca)\
-    \ embebida.\n\nItaú entra con el provider REST implementado y **apagado por defecto** (`ITAU_REGISTERED_READY`):\
-    \ sin la flag, emite por la engine, que tiene el layout 341. `GET /bancos` dice qué hace **esta instalación**\
-    \ con cada uno.\n\n**Dos ejes, dos campos:** `provider` es el **camino** — `on` (API del banco) u\
-    \ `off` (engine pyCobrança) — y `banco` es la **institución** (`c6`, `sicoob`, `itau`, `banco_brasil`…).\
-    \ Cambiar de camino es cambiar `provider`; el `banco` queda. El nombre del banco en `provider` (`provider=c6`)\
-    \ sigue aceptado como **alias heredado** y sale en la 4.0.0.\n\n**No todo banco hace todo** — y eso\
-    \ es dato, no párrafo: `GET /bancos` devuelve las capacidades por **introspección de las clases de\
-    \ provider**, así que la lista no puede envejecer. Dice también qué hace **esta instalación** con\
-    \ cada banco (`registrado_pronto`, `fallback_offline`, `caminho_efetivo`) — capacidad del banco y\
-    \ camino de la instalación son cosas distintas. Pedirle al banco algo que no ofrece responde `422`\
-    \ diciendo **adónde ir**, nunca `500`.\n\n**Superficie offline (`/api/*`):** boleto/CNAB/OFX de **19\
-    \ bancos** sin banco online, generada **nativamente** por pyCobrança en el propio proceso (sin sidecar)\
-    \ y sin autenticación — documentación propia en [**Swagger Offline → `/api/docs`**](/api/docs) ([spec](/api/openapi.yaml)).\n\
-    \n**Producto standalone** consumido por múltiples sistemas; alcance por `tenant_id`. **Instalación\
-    \ en una línea** — imagen lista publicada en cada release: `docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`.\
-    \ Documentación completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\
+    \ embebida.\n\n**Quien llama decide todo:** el camino en `provider` (`on`/`off`) y el ambiente (`homologacao`/`producao`)\
+    \ en la credencial — ninguna variable del servicio cambia uno ni otro. Itaú `on` es un esqueleto con\
+    \ contrato aún no confirmado; el layout 341 por la engine es `provider=off`. `GET /bancos` dice los\
+    \ caminos y las direcciones de cada banco.\n\n**Dos ejes, dos campos:** `provider` es el **camino**\
+    \ — `on` (API del banco) u `off` (engine pyCobrança) — y `banco` es la **institución** (`c6`, `sicoob`,\
+    \ `itau`, `banco_brasil`…). Cambiar de camino es cambiar `provider`; el `banco` queda. El nombre del\
+    \ banco en `provider` (`provider=c6`) sigue aceptado como **alias heredado** y sale en la 4.0.0.\n\
+    \n**No todo banco hace todo** — y eso es dato, no párrafo: `GET /bancos` devuelve las capacidades\
+    \ por **introspección de las clases de provider**, así que la lista no puede envejecer. Dice también\
+    \ la dirección del banco en cada ambiente (`enderecos`). Pedirle al banco algo que no ofrece responde\
+    \ `422` diciendo **adónde ir**, nunca `500`.\n\n**Superficie offline (`/api/*`):** boleto/CNAB/OFX\
+    \ de **19 bancos** sin banco online, generada **nativamente** por pyCobrança en el propio proceso\
+    \ (sin sidecar) y sin autenticación — documentación propia en [**Swagger Offline → `/api/docs`**](/api/docs)\
+    \ ([spec](/api/openapi.yaml)).\n\n**Producto standalone** consumido por múltiples sistemas; alcance\
+    \ por `tenant_id`. **Instalación en una línea** — imagen lista publicada en cada release: `docker\
+    \ run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:latest`. Documentación completa: [maxwbh.github.io/cobranca-api](https://maxwbh.github.io/cobranca-api/).\n\
     \n### Emisión en lote — qué camino usar\n\n| Volumen | Camino | Qué devuelve |\n|---|---|---|\n| hasta\
     \ **200** | `POST /api/boleto/multi` | **un PDF** con el lote (sincrónico) |\n| hasta **200** | `POST\
     \ /jobs/boletos` | **202 + `job_id`**: artefactos, estado y webhook |\n| más de 200 | dividir en jobs\
@@ -126,16 +126,6 @@ textos:
     emitiria um boleto de outro banco.'
   es: 'Caminos que tiene ESTE banco. Inter solo tiene `on`: no hay layout offline de él, y caer en la
     engine emitiría un boleto de otro banco.'
-- pt: A flag desta instalação está ligada.
-  es: La flag de esta instalación está encendida.
-- pt: '**O que acontece de fato** ao pedir `provider=on` agora. Com a flag desligada e havendo fallback,
-    vira `off` — a chamada responde `201` sem ter passado pelo banco.'
-  es: '**Lo que ocurre de hecho** al pedir `provider=on` ahora. Con la flag apagada y habiendo fallback,
-    pasa a `off` — la llamada responde `201` sin haber pasado por el banco.'
-- pt: Slug da engine usado quando o `on` é rebaixado.
-  es: Slug de la engine usado cuando el `on` se degrada.
-- pt: Variável de ambiente que liga o caminho `on`.
-  es: Variable de entorno que enciende el camino `on`.
 - pt: Introspectadas das classes de provider — método sobrescrito = capacidade real, então a lista não
     envelhece com o código. Capacidade herdada de mixin só entra aqui depois de CONFIRMADA no banco; até
     lá aparece em `capacidades_nao_confirmadas`.
@@ -1090,8 +1080,6 @@ textos:
     do Inter é só o nome da aplicação).
   es: El host extraído del CN — es el que dice el ambiente. `null` cuando el banco no estampa host en
     el CN (el de Inter es solo el nombre de la aplicación).
-- pt: Para onde ESTE servidor está apontado naquele banco.
-  es: Adónde está apuntado ESTE servidor en aquel banco.
 - pt: O certificado é do mesmo ambiente da `base_em_uso`? `false` significa que toda chamada vai falhar
     no handshake — o banco responde `403 mTLS`, que se lê como credencial inválida e manda conferir client_id
     e secret, que estão certos. `null` = não dá para dizer (sem host no CN).
@@ -1512,12 +1500,12 @@ textos:
     **Es opcional**, y la spec lo dice: las credenciales del banco pueden venir en el cuerpo (`credentials`),
     en el header `X-Bank-Credentials` o de la bóveda del servidor (`VAULT__<tenant>__<banco>__*` — la
     clave es el banco, no el camino). Sin ninguna de las tres, la ruta responde `424`.'
-- pt: 'Catálogo de bancos: caminhos (`on`/`off`) de cada um, capacidades reais (introspecção), o que **esta
-    instalação** faz (`registrado_pronto`, `fallback_offline`) e o esquema de credenciais por banco. Catálogo
-    completo de serviços por banco (incl. não implementados): [docs do repositório](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).'
-  es: 'Catálogo de bancos: caminos (`on`/`off`) de cada uno, capacidades reales (introspección), qué hace
-    **esta instalación** (`registrado_pronto`, `fallback_offline`) y el esquema de credenciales por banco.
-    Catálogo completo de servicios por banco (incl. no implementados): [docs del repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).'
+- pt: 'Catálogo de bancos: caminhos (`on`/`off`) de cada um, capacidades reais (introspecção), o endereço
+    de cada ambiente (`enderecos`) e o esquema de credenciais por banco. Catálogo completo de serviços
+    por banco (incl. não implementados): [docs do repositório](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).'
+  es: 'Catálogo de bancos: caminos (`on`/`off`) de cada uno, capacidades reales (introspección), la dirección
+    de cada ambiente (`enderecos`) y el esquema de credenciales por banco. Catálogo completo de servicios
+    por banco (incl. no implementados): [docs del repositorio](https://github.com/Maxwbh/cobranca-api/tree/main/docs/development).'
 - pt: 'Tokenização zero-knowledge: cadastre as credenciais do banco UMA vez e use o token `bapi_` nas
     demais chamadas. **O mecanismo é um só; o esquema de campos é de cada banco** — C6 e Sicoob entregam
     PKCS12 (`pfx_base64` + `pfx_password`), o Inter entrega `.crt` + `.key` (`cert_pem` + `key_pem`, aceitos
@@ -4610,16 +4598,6 @@ textos:
     ocurrencia `51` en adelante. **CrediSIS** no tiene el campo.
 
     '
-- pt: 'Produção ou homologação — decidido pela instalação (`AMBIENTE=producao`), nunca por quem chama.
-    Sem a variável, homologação: os bancos são chamados no sandbox.'
-  es: 'Producción u homologación — lo decide la instalación (`AMBIENTE=producao`), nunca quien llama.
-    Sin la variable, homologación: los bancos se llaman en el sandbox.'
-- pt: Endereço do banco que ESTA instalação usa, no ambiente dela (ver `ambiente` no topo). `null` quando
-    o banco não tem caminho ON ou não tem endereço neste ambiente — o Itaú em homologação é recusado,
-    não desviado para a produção.
-  es: Dirección del banco que ESTA instalación usa, en su ambiente (ver `ambiente` arriba). `null` cuando
-    el banco no tiene camino ON o no tiene dirección en este ambiente — Itaú en homologación se rechaza,
-    no se desvía a producción.
 - pt: Inscrever
   es: Inscribir
 - pt: Rotacionar
@@ -4705,3 +4683,27 @@ textos:
   es: Status que respondió su sistema
 - pt: Por que não chegou, quando não chegou
   es: Por qué no llegó, cuando no llegó
+- pt: 'Produção ou homologação — quem decide é o chamador, no campo `ambiente` da credencial (`POST /credenciais`,
+    ou junto de `credentials` no corpo ou em `X-Bank-Credentials`). Sem ele, homologação: os bancos são
+    chamados no sandbox.'
+  es: 'Producción u homologación — quien decide es quien llama, en el campo `ambiente` de la credencial
+    (`POST /credenciais`, o junto a `credentials` en el cuerpo o en `X-Bank-Credentials`). Sin él, homologación:
+    los bancos se llaman en el sandbox.'
+- pt: Endereço do banco em cada ambiente; vale o que a credencial declara (ver `ambiente` no topo). `null`
+    quando o banco não tem caminho ON ou não tem endereço naquele ambiente — o Itaú em homologação é recusado,
+    não desviado para a produção.
+  es: Dirección del banco en cada ambiente; vale el que declara la credencial (ver `ambiente` arriba).
+    `null` cuando el banco no tiene camino ON o no tiene dirección en ese ambiente — Itaú en homologación
+    se rechaza, no se desvía a producción.
+- pt: Para onde as chamadas com esta credencial vão, no ambiente dela.
+  es: Adónde van las llamadas con esta credencial, en su ambiente.
+- pt: '`homologacao` ou `producao`: **quem chama decide** para onde as chamadas com este token vão. Sem
+    o campo, homologação — os bancos são chamados no sandbox, e o Itaú, que não tem sandbox conhecido,
+    é recusado com `422`. Gravado cifrado junto das credenciais. Certificado de um ambiente cadastrado
+    no outro é recusado com `422`.'
+  es: '`homologacao` o `producao`: **quien llama decide** adónde van las llamadas con este token. Sin
+    el campo, homologación — los bancos se llaman en el sandbox, e Itaú, que no tiene sandbox conocido,
+    se rechaza con `422`. Se guarda cifrado junto a las credenciales. Un certificado de un ambiente registrado
+    en el otro se rechaza con `422`.'
+- pt: 'Para onde as chamadas com este token vão: `homologacao` (sandbox) ou `producao`.'
+  es: 'Adónde van las llamadas con este token: `homologacao` (sandbox) o `producao`.'

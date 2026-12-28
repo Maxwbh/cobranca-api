@@ -40,9 +40,9 @@ _NAO_CONFIRMADO: dict[str, dict[str, tuple[str, str]]] = {}
 def flag_de_confirmacao(banco: str, metodo: str) -> str:
     """Variável que liga a capacidade depois de confirmada no banco.
 
-    Mesmo formato do `<BANCO>_REGISTERED_READY`, que já é como esta casa libera
-    o que depende de homologação: quem tiver credencial real confirma, liga a
-    flag e usa — sem esperar por uma versão nossa.
+    Diz se a capacidade do CÓDIGO foi confirmada no banco — não para onde a
+    chamada vai (caminho e ambiente são do chamador). Quem tiver credencial real
+    confirma, liga a flag e usa, sem esperar por uma versão nossa.
     """
     recurso = _NAO_CONFIRMADO.get(banco, {}).get(metodo, ("", ""))[0]
     sufixo = recurso.upper().replace(" ", "_").replace("Á", "A").replace("Í", "I")

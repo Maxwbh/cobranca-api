@@ -1,109 +1,146 @@
-# Produção ou homologação é decisão da API, numa variável só: `AMBIENTE`.
+# Produção ou homologação é do CHAMADOR, na credencial; a API valida.
 #
-# Até 12/2026 cada banco escolhia sozinho, cada um pela sua variável: sem
-# `SICOOB_BASE_URL`, `INTER_BASE_URL` ou `ITAU_BASE_URL`, a chamada ia para a
-# PRODUÇÃO desses bancos. Uma instalação de homologação que esquecesse uma delas,
-# com a credencial real que o consumidor manda, emitia cobrança de verdade.
-from __future__ import annotations
+# Medido antes desta regra: sem variável nenhuma, Sicoob, Inter e Itaú chamavam
+# a PRODUÇÃO; depois, uma variável do serviço (`AMBIENTE`) decidia por todos os
+# consumidores de uma vez. Aqui se cobra que:
+# - sem `ambiente` na credencial, é homologação (sandbox), em todo banco;
+# - `ambiente=producao` na credencial vai à produção;
+# - variável do serviço nenhuma muda o destino (`AMBIENTE`, `<BANCO>_BASE_URL`);
+# - o Itaú, sem sandbox conhecido, é recusado em homologação com 422;
+# - valor desconhecido é recusado, e não adivinhado;
+# - offline não depende de ambiente: a engine não chama banco.
+import base64
+import json
 
 import pytest
 
 from app.core import ambiente
+from app.core.vault import Vault
+from app.registry import Banco, Provider, build_provider
 
-SANDBOX = {
-    "c6": "https://baas-api-sandbox.c6bank.info",
-    "sicoob": "https://sandbox.sicoob.com.br/sicoob/sandbox",
-    "inter": "https://cdpj-sandbox.partners.uatinter.co",
-}
-PRODUCAO = {
-    "c6": "https://baas-api.c6bank.info",
-    "sicoob": "https://api.sicoob.com.br",
-    "inter": "https://cdpj.partners.bancointer.com.br",
-    "itau": "https://api.itau.com.br",
-}
+SANDBOX = {"c6": "https://baas-api-sandbox.c6bank.info",
+           "sicoob": "https://sandbox.sicoob.com.br/sicoob/sandbox",
+           "inter": "https://cdpj-sandbox.partners.uatinter.co"}
+PRODUCAO = {"c6": "https://baas-api.c6bank.info",
+            "sicoob": "https://api.sicoob.com.br",
+            "inter": "https://cdpj.partners.bancointer.com.br",
+            "itau": "https://api.itau.com.br"}
 
 
-@pytest.fixture(autouse=True)
-def sem_variaveis_de_banco(monkeypatch):
-    for banco in ("C6", "SICOOB", "INTER", "ITAU"):
-        monkeypatch.delenv(f"{banco}_BASE_URL", raising=False)
-        monkeypatch.delenv(f"{banco}_AUTH_URL", raising=False)
-    monkeypatch.delenv("C6_BILLING_SCHEME", raising=False)
+class _Cofre(Vault):
+    def __init__(self, creds):
+        self.creds = creds
+
+    def get_credentials(self, *a, **k):
+        return dict(self.creds)
+
+
+def _base(banco, creds):
+    p = build_provider(provider=Provider.on, banco=Banco(banco), tenant_id="t",
+                       account_config={}, vault=_Cofre(creds))
+    return ambiente.endereco(banco, p.ambiente)[0]
 
 
 @pytest.mark.parametrize("banco", sorted(SANDBOX))
-def test_sem_ambiente_e_homologacao(banco):
-    assert ambiente.ambiente() == ambiente.HOMOLOGACAO
-    assert ambiente.endereco(banco)[0] == SANDBOX[banco]
+def test_sem_ambiente_na_credencial_e_homologacao(banco):
+    assert _base(banco, {"client_id": "x"}) == SANDBOX[banco]
 
 
-def test_o_sicoob_nao_vai_para_a_producao_sem_pedir():
-    """O caso que motivou o módulo: sem SICOOB_BASE_URL, era api.sicoob.com.br."""
-    from app.providers.sicoob import SicoobProvider
-
-    cliente = SicoobProvider(account_config={}, credentials={
-        "client_id": "cid", "access_token": "tok"})._client()
-    assert str(cliente.base_url).startswith(SANDBOX["sicoob"]), cliente.base_url
+@pytest.mark.parametrize("banco", sorted(PRODUCAO))
+def test_credencial_de_producao_vai_a_producao(banco):
+    assert _base(banco, {"client_id": "x", "ambiente": "producao"}) == PRODUCAO[banco]
 
 
-@pytest.mark.parametrize("valor", ["producao", "PRODUÇÃO", " prd ", "production"])
-def test_so_o_ambiente_leva_a_producao(monkeypatch, valor):
-    monkeypatch.setenv("AMBIENTE", valor)
-    assert ambiente.eh_producao()
-    for banco, base in PRODUCAO.items():
-        assert ambiente.endereco(banco)[0] == base
+@pytest.mark.parametrize("variavel,valor", [
+    ("AMBIENTE", "producao"), ("C6_BASE_URL", "https://outro.exemplo"),
+    ("C6_AUTH_URL", "https://outro.exemplo/auth")])
+def test_variavel_do_servico_nao_muda_o_destino(monkeypatch, variavel, valor):
+    monkeypatch.setenv(variavel, valor)
+    assert ambiente.endereco("c6") == (SANDBOX["c6"], SANDBOX["c6"] + "/v1/auth")
 
 
-@pytest.mark.parametrize("valor", ["prodcao", "homolog", "", "qualquer", "true"])
-def test_valor_desconhecido_cai_em_homologacao(monkeypatch, valor):
-    """Errar para o lado do sandbox custa um erro do banco; errar para o lado da
-    produção custa uma cobrança de verdade."""
-    monkeypatch.setenv("AMBIENTE", valor)
-    assert ambiente.ambiente() == ambiente.HOMOLOGACAO
+@pytest.mark.parametrize("valor", ["producao", "produção", "PRD", "prod", "production"])
+def test_grafias_de_producao(valor):
+    assert ambiente.normalizar(valor) == "producao"
 
 
-def test_a_carteira_do_c6_segue_o_ambiente(monkeypatch):
-    assert ambiente.carteira_c6() == "21"
-    monkeypatch.setenv("AMBIENTE", "producao")
-    assert ambiente.carteira_c6() == "15"
+@pytest.mark.parametrize("valor", [None, "", "homologacao", "hml", "sandbox", "Homologação"])
+def test_grafias_de_homologacao(valor):
+    assert ambiente.normalizar(valor) == "homologacao"
 
 
-def test_variavel_de_banco_aponta_para_mock_sem_mudar_o_ambiente(monkeypatch):
-    monkeypatch.setenv("SICOOB_BASE_URL", "https://mock.interno.test/sicoob")
-    assert ambiente.endereco("sicoob")[0] == "https://mock.interno.test/sicoob"
-    assert ambiente.ambiente() == ambiente.HOMOLOGACAO
+def test_valor_desconhecido_e_recusado_e_nao_adivinhado():
+    with pytest.raises(ambiente.AmbienteInvalido, match="homologacao' ou 'producao"):
+        ambiente.normalizar("staging")
 
 
-def test_o_itau_sem_sandbox_e_recusado_em_homologacao():
-    with pytest.raises(ambiente.AmbienteSemSandbox, match="AMBIENTE=producao"):
-        ambiente.endereco("itau")
+def test_itau_em_homologacao_e_recusado_antes_de_sair():
+    with pytest.raises(ambiente.AmbienteSemSandbox, match="ambiente=producao"):
+        _base("itau", {"client_id": "x"})
 
 
-def test_o_itau_homologa_com_endereco_explicito(monkeypatch):
-    monkeypatch.setenv("ITAU_BASE_URL", "https://sandbox.itau.test")
-    monkeypatch.setenv("ITAU_AUTH_URL", "https://sandbox.itau.test/token")
-    assert ambiente.endereco("itau") == ("https://sandbox.itau.test", "https://sandbox.itau.test/token")
-
-
-def test_a_cobranca_no_itau_em_homologacao_e_422_e_nao_sai(client, monkeypatch):
-    chamadas = []
-    monkeypatch.setenv("ITAU_REGISTERED_READY", "true")
-    monkeypatch.setenv("VAULT__empresa1__itau__client_id", "cid")
-    monkeypatch.setenv("VAULT__empresa1__itau__client_secret", "sec")
-    monkeypatch.setattr("app.clients.oauth_mtls.OAuthMtlsClient.request",
-                        lambda self, *a, **kw: chamadas.append(a))
-    r = client.post("/cobranca", json={
-        "tenant_id": "empresa1", "provider": "on", "banco": "itau",
-        "account_config": {"carteira": "109"},
-        "cobranca": {"valor": 150.0, "vencimento": "2027-12-30", "seu_numero": "P1",
-                     "pagador": {"nome": "A", "documento": "12345678909"}}})
+def test_itau_em_homologacao_responde_422_na_rota(client, monkeypatch):
+    monkeypatch.setenv("VAULT__t__itau__client_id", "x")
+    r = client.get("/cobranca/1", params={"tenant_id": "t", "provider": "on", "banco": "itau"})
     assert r.status_code == 422, r.text
-    assert "não tem sandbox conhecido" in r.json()["detail"]
-    assert chamadas == [], "nada pode sair para o banco"
+    assert "sandbox" in r.json()["detail"]
 
 
-def test_o_catalogo_diz_o_ambiente_e_a_base_de_cada_banco(client):
+def test_ambiente_invalido_na_credencial_do_header_responde_422(client):
+    cab = base64.b64encode(json.dumps({"client_id": "x", "ambiente": "staging"}).encode()).decode()
+    r = client.get("/cobranca/1", params={"tenant_id": "t", "provider": "on", "banco": "c6"},
+                   headers={"X-Bank-Credentials": cab})
+    assert r.status_code == 422, r.text
+
+
+def test_carteira_do_c6_segue_o_ambiente_e_nao_variavel(monkeypatch):
+    monkeypatch.setenv("C6_BILLING_SCHEME", "99")
+    assert ambiente.carteira_c6() == "21"
+    assert ambiente.carteira_c6("producao") == "15"
+
+
+def test_cadastro_grava_e_devolve_o_ambiente(client):
+    corpo = {"tenant_id": "e", "provider": "on", "banco": "sicoob",
+             "credentials": {"client_id": "x"}}
+    r = client.post("/credenciais", json=corpo)
+    assert r.status_code == 201 and r.json()["ambiente"] == "homologacao"
+    r = client.post("/credenciais", json={**corpo, "ambiente": "PRD"})
+    assert r.json()["ambiente"] == "producao"
+    token = r.json()["token"]
+    assert client.get("/credenciais", headers={"Authorization": f"Bearer {token}"}
+                      ).json()["ambiente"] == "producao"
+
+
+def test_cadastro_recusa_ambiente_desconhecido_ou_divergente(client):
+    base = {"tenant_id": "e", "provider": "on", "banco": "sicoob"}
+    r = client.post("/credenciais", json={**base, "ambiente": "staging",
+                                          "credentials": {"client_id": "x"}})
+    assert r.status_code == 422
+    r = client.post("/credenciais", json={**base, "ambiente": "producao",
+                                          "credentials": {"client_id": "x",
+                                                          "ambiente": "homologacao"}})
+    assert r.status_code == 422 and "informe um só" in r.text
+
+
+def test_catalogo_diz_onde_o_ambiente_e_decidido(client):
     b = client.get("/bancos").json()
-    assert b["ambiente"] == {"nome": "homologacao", "variavel": "AMBIENTE"}
-    bases = {x["id"]: x.get("base_url") for x in b["bancos"] if x.get("tipo") == "rest"}
-    assert bases == {**SANDBOX, "itau": None}
+    assert b["ambiente"]["campo"] == "credentials.ambiente"
+    assert b["ambiente"]["padrao"] == "homologacao"
+    itau = next(x for x in b["bancos"] if x["id"] == "itau")
+    assert itau["enderecos"] == {"homologacao": None, "producao": PRODUCAO["itau"]}
+
+
+def test_offline_nao_depende_de_ambiente(client):
+    """A engine roda dentro do serviço e não chama banco: o mesmo pedido dá o
+    mesmo boleto em qualquer ambiente declarado."""
+    conta = {"agencia": "3073", "conta_corrente": "12345678", "convenio": "1234567",
+             "carteira": "18", "cedente": "Empresa Teste LTDA",
+             "documento_cedente": "11222333000181"}
+    corpo = {"tenant_id": "x", "provider": "off", "banco": "banco_brasil",
+             "account_config": conta,
+             "cobranca": {"valor": 150.0, "vencimento": "2027-12-30", "nosso_numero": "1",
+                          "pagador": {"nome": "J", "documento": "52998224725"}}}
+    um = client.post("/cobranca", json=corpo).json()
+    outro = client.post("/cobranca", json={**corpo, "credentials": {"ambiente": "producao"}}).json()
+    assert um["status"] == "registrado", um
+    assert um["codigo_barras"] == outro["codigo_barras"]

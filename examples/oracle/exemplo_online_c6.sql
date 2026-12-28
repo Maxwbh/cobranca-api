@@ -7,15 +7,16 @@
 --
 -- Fluxo: credenciais (uma vez) -> token bapi_ -> POST /cobranca
 --
--- ANTES DE RODAR, confira se a instalacao esta com o C6 LIGADO:
+-- `p_provider => 'on'` vai SEMPRE ao banco (sem credencial, 424). O ambiente
+-- vai na credencial: "ambiente":"homologacao" (o padrao) chama o sandbox
+-- (baas-api-sandbox.c6bank.info, carteira 21); "producao" chama
+-- baas-api.c6bank.info, carteira 15. Confira em
 --
---   GET /bancos  ->  {"id":"c6", "registrado_pronto":true, "caminho_efetivo":"on"}
+--   GET /bancos  ->  {"id":"c6", "enderecos":{"homologacao":"...","producao":"..."}}
 --
--- Com `C6_REGISTERED_READY` desligado no servidor (o padrao), o caminho online
--- e REBAIXADO para a engine offline — a chamada responde 201 e o boleto sai
--- pela engine, sem passar pelo banco. Como o `account_config` deste exemplo tem
--- so o que a API do C6 pede, a engine devolve `status: erro` com a lista de
--- campos que faltam, e o motivo real (o gate) nao aparece em lugar nenhum.
+-- Ate 12/2026 `C6_REGISTERED_READY` desligada no servidor trocava o online
+-- pela engine calada (201 com `status: erro`) e `AMBIENTE` escolhia o ambiente
+-- para todos; nenhuma das duas existe mais.
 --------------------------------------------------------------------------------
 SET SERVEROUTPUT ON SIZE UNLIMITED
 
@@ -40,6 +41,7 @@ BEGIN
     p_tenant   => 'empresa_hml',
     p_provider => 'on', p_banco => 'c6',
     p_credenciais_json => TO_CLOB('{'
+      || '"ambiente":"homologacao",'
       || '"client_id":"'     || '&c6_client_id'     || '",'
       || '"client_secret":"' || '&c6_client_secret' || '",'
       || '"pfx_base64":"'    || '&c6_pfx_base64'    || '",'

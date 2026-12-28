@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-import os
 from typing import Any
 
 from app.core.vault import Vault
@@ -122,22 +121,6 @@ def chave_credencial(provider: Provider, banco: Banco | None = None) -> str:
     return provider.value
 
 
-def registered_ready(alvo: Provider | Banco) -> bool:
-    """A cobrança REGISTRADA daquele banco já está homologada e liberada?
-
-    É propriedade do BANCO, não do caminho: liga com `C6_REGISTERED_READY=true`,
-    `ITAU_REGISTERED_READY=true`… Enquanto `False`, o caminho ON é rebaixado
-    para a engine — proteção para quem sobe o container antes de homologar.
-
-    Aceita `Provider` (forma legada, ainda usada em testes e rotas) e `Banco`.
-    """
-    if isinstance(alvo, Provider):
-        if eh_offline(alvo):
-            return True
-        alvo = PROVIDER_LEGADO_BANCO.get(alvo) or Banco(alvo.value)
-    return os.environ.get(f"{alvo.value.upper()}_REGISTERED_READY", "").lower() in ("1", "true", "yes")
-
-
 def build_provider(
     *,
     provider: Provider,
@@ -154,17 +137,17 @@ def build_provider(
         cfg = {**account_config, "bank": _SLUG_ENGINE[banco]}
         return PyCobrancaProvider(account_config=cfg, credentials={})
 
-    # ON pedido, mas o banco ainda não homologado: rebaixa para a engine quando
-    # existe layout. Sem layout (Inter), segue ON e a falta de credencial vira
-    # 424 — que é o diagnóstico certo, em vez de emitir pelo banco errado.
-    if not registered_ready(banco) and banco in _SLUG_ENGINE:
-        cfg = {**account_config, "bank": _SLUG_ENGINE[banco]}
-        return PyCobrancaProvider(account_config=cfg, credentials={})
-
+    # ON vai ao banco, sempre. Até 12/2026 uma variável do serviço
+    # (`<BANCO>_REGISTERED_READY`) desligada rebaixava o ON para a engine calada
+    # — a chamada respondia 201 sem ter passado pelo banco. Quem escolhe o
+    # caminho é o chamador, no `provider`.
     # Credenciais do request têm prioridade (nada gravado no servidor); o cofre
     # (VAULT__*) é o fallback de quem prefere provisionar no ambiente.
-    ambiente.endereco(banco.value)  # recusa banco sem endereço neste ambiente
     creds = credentials or vault.get_credentials(tenant_id, banco.value)
+    # O ambiente é o que a CREDENCIAL declara (sem declaração, homologação).
+    # Banco sem endereço nele (Itaú em homologação) é recusado aqui, antes de
+    # qualquer chamada — e não desviado para a produção.
+    ambiente.endereco(banco.value, ambiente.da_credencial(creds))
     return _REST_POR_BANCO[banco](account_config=account_config, credentials=creds)
 
 
@@ -188,10 +171,10 @@ def build_rest_provider(
             "operação só existe no caminho ON (API do banco); "
             f"bancos com ON: {', '.join(bancos_do_caminho(Provider.on))}")
     _, banco = resolver_caminho(provider, banco, account_config)
-    # Antes da credencial: banco sem endereço no ambiente desta instalação
-    # (Itaú em homologação) é recusado aqui, e não depois de ir à produção.
-    ambiente.endereco(banco.value)
     creds = credentials or vault.get_credentials(tenant_id, banco.value)
+    # Banco sem endereço no ambiente da credencial (Itaú em homologação) é
+    # recusado aqui, e não depois de ir à produção.
+    ambiente.endereco(banco.value, ambiente.da_credencial(creds))
     return _REST_POR_BANCO[banco](account_config=account_config, credentials=creds)
 
 
@@ -218,20 +201,15 @@ def classe_rest(provider: Provider, banco: Banco | None = None,
     return _REST_POR_BANCO.get(banco)
 
 
-def base_do_banco(chave: str | None) -> str | None:
-    """A base HTTP em uso para aquele banco, ou `None` se ele não tem caminho ON
-    (ou não tem endereço no ambiente desta instalação).
+def base_do_banco(chave: str | None, amb: str | None = None) -> str | None:
+    """A base HTTP do banco no ambiente `amb`, ou `None` se ele não tem caminho
+    ON (ou não tem endereço nesse ambiente).
 
     Serve ao diagnóstico de credencial: é contra este host que o host do CN do
     certificado é comparado (`core/certificado.ambiente_confere`). Sai do mesmo
     `core/ambiente.endereco` que o cliente HTTP usa, lido na chamada.
     """
-    if (chave or "") not in ambiente.ENDERECOS:
-        return None
-    try:
-        return ambiente.endereco(chave)[0]
-    except ambiente.AmbienteSemSandbox:
-        return None
+    return ambiente.base_ou_none(chave or "", amb)
 
 
 def credentials_from_header(value: str | None) -> dict[str, Any] | None:

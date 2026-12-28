@@ -68,8 +68,10 @@ está documentado em [`../c6-rest.md`](./c6-rest.md). Sequência de integração
 | `c6` | API REST do C6 (mTLS + OAuth) |
 | vazio / omitido / `pycobranca` | engine pyCobrança (CNAB offline, in-process) |
 
-- **Boleto** tem os dois modos. Enquanto `C6_REGISTERED_READY` não for `true`
-  (pós-homologação), `provider=c6` **cai automaticamente no CNAB** (fallback).
+- **Boleto** tem os dois modos, e quem escolhe é o `provider`: `on` (ou `c6`)
+  vai sempre à API do C6 — sem credencial, `424` —, `off` vai à engine. Até
+  12/2026 `C6_REGISTERED_READY` desligada fazia `provider=c6` cair no CNAB
+  calado; a variável não é lida mais.
 - **Pix dinâmico** e **conciliação** só existem no REST → `provider=pycobranca`
   nessas rotas responde **422**.
 
@@ -137,7 +139,7 @@ chave** (`/config/webhook-pix`).
 `nosso_numero → our_number` (`^\d{1,10}$`), `pagador → payer{name, tax_id,
 address{street, number, city, state, zip_code}}` (endereço obrigatório),
 `multa/juros/desconto → fine/interest/discount`. Carteira via `billing_scheme`:
-**21 = sandbox, 15 = produção**, pelo `AMBIENTE` da instalação (sobreponha com `C6_BILLING_SCHEME` ou `account_config`).
+**21 = homologação, 15 = produção**, pelo `ambiente` da credencial (`account_config.billing_scheme` escolhe outra).
 
 **Status boleto**: `CREATED→registrado`, `PAID→liquidado`, `CANCELLED→baixado`.
 **Status Pix (BACEN)**: `ATIVA→registrado`, `CONCLUIDA→liquidado`,
@@ -238,13 +240,16 @@ do banco prevalece — ver `confirmado` no `WebhookEvent`.
 
 ## Ambiente / envs
 
+O ambiente é da **credencial**, não do serviço: `"ambiente": "producao"` no
+`POST /credenciais` (ou dentro de `credentials`) chama `baas-api.c6bank.info`
+com carteira 15; sem ele, homologação — `baas-api-sandbox.c6bank.info`,
+carteira 21. Um certificado com CN do outro ambiente é recusado no cadastro
+(`422`). Até 12/2026 eram variáveis do serviço (`AMBIENTE`, `C6_BASE_URL`,
+`C6_AUTH_URL`, `C6_BILLING_SCHEME`, `C6_REGISTERED_READY`), uma decisão para
+todos os consumidores; nenhuma é lida mais.
+
 | Env | Default | Uso |
 |---|---|---|
-| `AMBIENTE` | homologação | **`producao` liga a produção** (`baas-api.c6bank.info`, carteira 15). Sem ela: sandbox (`baas-api-sandbox.c6bank.info`, carteira 21) |
-| `C6_BASE_URL` | do `AMBIENTE` | só para mock ou túnel — não muda o ambiente |
-| `C6_AUTH_URL` | `{base}/v1/auth` | idem |
-| `C6_BILLING_SCHEME` | do `AMBIENTE` | sobrepõe a carteira (21/15) |
-| `C6_REGISTERED_READY` | `false` | liga boleto REST (senão CNAB) |
 | `C6_PARTNER_NAME` / `C6_PARTNER_VERSION` | `boleto-api` / — | headers `partner-software-*` |
 | `WEBHOOK_TOKEN__C6` | — | token do webhook de entrada — **obrigatório**, sem ele a rota responde `401` |
 
@@ -320,8 +325,8 @@ Quando o roteiro for reexecutado, os dois entram na lista acima.
    paga, não o que a loja recebe.
 3. Shape fino de `receivables/transactions` (tipagem passthrough).
 4. Enviar o roteiro preenchido a homologacaoapi@c6bank.com e, aprovado,
-   ligar `C6_REGISTERED_READY=true` numa instalação com `AMBIENTE=producao`
-   (que já leva a base de produção e a carteira 15).
+   cadastrar a credencial de produção com `"ambiente": "producao"` (que já
+   leva a base de produção e a carteira 15) e emitir com `provider=on`.
    O formulário **preenchido com o retorno real do sandbox**, a evidência crua
    e o passo a passo para reexecutar estão em
    [docs/homologacao/](../homologacao/README.md).

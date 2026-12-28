@@ -24,9 +24,9 @@ $API = rtrim(getenv('API') ?: 'http://localhost:8000', '/');
 $COBRANCA = [
     'tenant_id' => 'empresa_demo',
     // `off` = a engine pyCobrança, no próprio processo. Sem rede, sem convênio.
-    // Para registrar NO BANCO: 'provider' => 'on' — e aí valem credencial
-    // (POST /credenciais) e a flag <BANCO>_REGISTERED_READY no servidor.
-    // `GET /bancos` responde o que ESTA instalação faz com cada banco.
+    // Para registrar NO BANCO: 'provider' => 'on' — vai sempre ao banco e exige
+    // credencial (POST /credenciais), com 'ambiente' => 'producao' ou
+    // 'homologacao' (o padrão). `GET /bancos` → `enderecos` diz para onde.
     'provider' => 'off',
     'banco' => 'itau',
     'account_config' => [

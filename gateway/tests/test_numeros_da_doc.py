@@ -224,64 +224,30 @@ def test_a_lista_de_providers_no_readme_do_gateway_esta_completa():
     assert not faltam, f"a lista de providers não cita {faltam}: {lista!r}"
 
 
-def test_a_secao_de_fallback_cobre_a_flag_de_todo_banco_online():
-    """Toda a razão desta seção é dizer quando o caminho `on` é rebaixado.
-
-    Ela nomeava só `C6_REGISTERED_READY` e `SICOOB_REGISTERED_READY`, e dizia
-    que o Inter estava FORA do mecanismo — o oposto do medido: com a flag
-    ausente, `build_provider` devolve `PyCobrancaProvider` para os quatro.
-    Omitir uma flag aqui faz o leitor subir sem ligar a dele.
-    """
+def test_a_tabela_de_env_nao_oferece_flag_de_caminho():
+    """O caminho é do chamador (`provider`). A tabela de configuração listava
+    `<BANCO>_REGISTERED_READY` como chave que liga o `on` — e quem a lia subia
+    o serviço achando que o caminho se decide no deploy."""
     texto = (RAIZ / "gateway" / "README.md").read_text(encoding="utf-8")
-    faltam = [f"{b.upper()}_REGISTERED_READY" for b in _bancos_online()
-              if f"{b.upper()}_REGISTERED_READY" not in texto]
-    assert not faltam, f"o README do gateway não documenta as flags {faltam}"
+    na_tabela = re.findall(r"^\| `(\w*(?:REGISTERED_READY|BASE_URL|AUTH_URL|BILLING_SCHEME)|AMBIENTE)` \|",
+                           texto, re.MULTILINE)
+    assert not na_tabela, f"a tabela de env ainda oferece {na_tabela}"
 
 
-def test_a_tabela_de_env_lista_a_flag_de_todo_banco_online():
-    """Citar a flag na prosa não basta: quem configura o deploy lê a TABELA.
-
-    Ela listava só `C6_` e `SICOOB_` — o mesmo inventário parcial de sempre,
-    numa segunda superfície do mesmo arquivo. Quem subisse um deploy com Inter
-    ou Itaú não acharia o nome da variável onde foi procurá-lo.
-    """
-    texto = (RAIZ / "gateway" / "README.md").read_text(encoding="utf-8")
-    na_tabela = set(re.findall(r"^\| `(\w+_REGISTERED_READY)` \|", texto, re.MULTILINE))
-    assert na_tabela, "nenhuma linha de flag na tabela de env — a forma mudou"
-    faltam = sorted(f"{b.upper()}_REGISTERED_READY" for b in _bancos_online()
-                    if f"{b.upper()}_REGISTERED_READY" not in na_tabela)
-    assert not faltam, (
-        f"a tabela de configuração (env) não lista {faltam}; tem {sorted(na_tabela)}")
-
-
-def test_todo_banco_online_e_rebaixado_para_a_engine_sem_a_flag():
-    """A afirmação que a seção de fallback faz, cobrada no serviço.
-
-    Sem isto, o README poderia voltar a prometer um `424` que não vem: era
-    exatamente o caso do Inter, e o custo de acreditar nele é boleto registrado
-    no banco errado.
-    """
-    import os
-
+def test_on_monta_o_provider_do_banco_para_todo_banco_online(monkeypatch):
+    """`on` é a API do banco, sempre — nenhuma variável o rebaixa à engine."""
     from app.core.vault import Vault
     from app.registry import Banco, Provider, build_provider
 
     class _Cofre(Vault):
         def get_credentials(self, *a, **k):
-            return {}
+            return {"ambiente": "producao"}
 
     for banco in _bancos_online():
-        flag = f"{banco.upper()}_REGISTERED_READY"
-        guardado = os.environ.pop(flag, None)
-        try:
-            p = build_provider(provider=Provider("on"), tenant_id="t",
-                               account_config={}, vault=_Cofre(), banco=Banco(banco))
-            assert type(p).__name__ == "PyCobrancaProvider", (
-                f"{banco} com {flag} ausente devolveu {type(p).__name__}, não a "
-                "engine — o README promete rebaixamento")
-        finally:
-            if guardado is not None:
-                os.environ[flag] = guardado
+        monkeypatch.setenv(f"{banco.upper()}_REGISTERED_READY", "false")
+        p = build_provider(provider=Provider("on"), tenant_id="t",
+                           account_config={}, vault=_Cofre(), banco=Banco(banco))
+        assert type(p).__name__ != "PyCobrancaProvider", f"{banco}: `on` caiu na engine"
 
 
 def test_toda_rota_offline_tem_request_na_colecao():

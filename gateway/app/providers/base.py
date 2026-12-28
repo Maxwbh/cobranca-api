@@ -32,6 +32,14 @@ class BankProvider(ABC):
                 f"credencial '{chave}' ausente para este tenant/banco")
         return str(valor)
 
+    @property
+    def ambiente(self) -> str:
+        """`homologacao` ou `producao`, como a credencial declara (sem
+        declaração, homologação). Ver `core/ambiente.py`."""
+        from app.core import ambiente as amb  # tardio: evita ciclo de import
+
+        return amb.da_credencial(self.credentials)
+
     @abstractmethod
     def registrar(self, cobranca: Cobranca) -> CobrancaOut: ...
 

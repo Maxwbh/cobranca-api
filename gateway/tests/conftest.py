@@ -48,9 +48,6 @@ def stores_isolados(tmp_path, monkeypatch):
     monkeypatch.setenv("IDEMPOTENCY_DB_PATH", str(tmp_path / "idempotencia.db"))
     monkeypatch.setenv("OUTBOX_DRAIN_INTERVAL", "0")
     monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
-    # Cada teste começa em homologação (o padrão), sem herdar o AMBIENTE de
-    # quem roda a suíte; quem testa produção pede explicitamente.
-    monkeypatch.delenv("AMBIENTE", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
@@ -59,6 +56,42 @@ def stores_isolados(tmp_path, monkeypatch):
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
     subscriptions.reset_inscricoes()
+
+
+#: Hosts que um teste ainda pode alcançar de verdade: só a própria máquina.
+_HOSTS_LOCAIS = {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+@pytest.fixture(autouse=True)
+def sem_rede_externa(monkeypatch):
+    """Nenhum teste fala com banco nem com host nenhum de fora.
+
+    Regra do projeto: teste contra banco não roda no git. Ela dependia de cada
+    teste lembrar de simular o cliente HTTP — e, com `on` deixando de cair na
+    engine, um teste esquecido chegou ao sandbox do C6 e levou `403 mTLS`.
+    Agora a recusa é do socket: `ConnectError`, como um host fora do ar. Fica
+    abaixo do `respx`, que continua servindo as rotas que um teste simula.
+    """
+    import httpcore
+    from httpcore._backends.anyio import AnyIOBackend
+    from httpcore._backends.sync import SyncBackend
+
+    def _trava(original):
+        def connect_tcp(self, host, port, *a, **k):
+            if host not in _HOSTS_LOCAIS:
+                raise httpcore.ConnectError(f"teste sem rede: {host}")
+            return original(self, host, port, *a, **k)
+        return connect_tcp
+
+    monkeypatch.setattr(SyncBackend, "connect_tcp", _trava(SyncBackend.connect_tcp))
+
+    async def connect_tcp_async(self, host, port, *a, **k):
+        if host not in _HOSTS_LOCAIS:
+            raise httpcore.ConnectError(f"teste sem rede: {host}")
+        return await original_async(self, host, port, *a, **k)
+
+    original_async = AnyIOBackend.connect_tcp
+    monkeypatch.setattr(AnyIOBackend, "connect_tcp", connect_tcp_async)
 
 
 @pytest.fixture

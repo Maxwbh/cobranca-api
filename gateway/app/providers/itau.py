@@ -12,9 +12,8 @@
 # O que NÃO é público (exige conta no portal) e por isso está isolado no bloco
 # CONTRATO A CONFIRMAR: URLs base de cobrança, paths de emissão/instrução e o
 # payload. Nada disso foi inventado como se fosse verdade — os nomes abaixo são
-# provisórios, saem por variável de ambiente e o provider fica DESLIGADO por
-# padrão (`ITAU_REGISTERED_READY`), caindo na engine offline, que já emite o
-# layout 341 há muito tempo.
+# provisórios e saem por variável de ambiente. Quem quer o 341 sem depender
+# disso chama `provider=off`: a engine emite esse layout há muito tempo.
 #
 # Também de propósito, e não por esquecimento:
 #   - `pdf()` NÃO é sobrescrito. O banco não devolve PDF; quem renderiza é a
@@ -34,10 +33,10 @@ from app.providers.base import BankProvider
 from app.schemas import Cobranca, CobrancaOut, Pagador, Status
 
 # --- confirmado (portal público) ----------------------------------------------
-# Base e autenticação saem do AMBIENTE da instalação (core/ambiente.py). O
-# Itaú não tem sandbox conhecido aqui: em homologação, só com ITAU_BASE_URL e
-# ITAU_AUTH_URL definidas — sem elas a chamada é recusada, em vez de ir para a
-# produção (https://api.itau.com.br, token em https://sts.itau.com.br/api/oauth/token).
+# Base e autenticação saem do ambiente da credencial (core/ambiente.py). O
+# Itaú não tem sandbox conhecido aqui: credencial de homologação é recusada, em
+# vez de ir para a produção (https://api.itau.com.br, token em
+# https://sts.itau.com.br/api/oauth/token).
 # Fluxo JWT alternativo, se o convênio exigir:
 #   https://sts.itau.com.br/as/token.oauth2 com
 #   grant_type=urn:ietf:params:oauth:grant-type:client_credentials
@@ -58,13 +57,12 @@ ITAU_SCOPES = [s for s in os.environ.get("ITAU_SCOPES", "").split() if s] or [
 class ItauProvider(BankProvider):
     """Boleto registrado no Itaú (341).
 
-    Enquanto `ITAU_REGISTERED_READY` não for ligado, o registry nem chega aqui:
-    `provider=itau` cai na engine offline. É a mesma proteção que C6 e Sicoob
-    tiveram antes da homologação.
+    Contrato ainda não confirmado (ver acima): `provider=on` chega aqui; o 341
+    pela engine é `provider=off`.
     """
 
     def _client(self) -> OAuthMtlsClient:
-        base, auth = ambiente.endereco("itau")
+        base, auth = ambiente.endereco("itau", self.ambiente)
         return OAuthMtlsClient(
             base_url=base,
             auth_url=auth,
