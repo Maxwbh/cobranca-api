@@ -69,29 +69,33 @@ def sem_rede_externa(monkeypatch):
     Regra do projeto: teste contra banco não roda no git. Ela dependia de cada
     teste lembrar de simular o cliente HTTP — e, com `on` deixando de cair na
     engine, um teste esquecido chegou ao sandbox do C6 e levou `403 mTLS`.
-    Agora a recusa é do socket: `ConnectError`, como um host fora do ar. Fica
-    abaixo do `respx`, que continua servindo as rotas que um teste simula.
+    Agora a recusa é do pool de conexões do httpcore, pelo host de DESTINO —
+    não pelo do socket: atrás de um proxy local o socket é `localhost`, e uma
+    trava no socket deixava a chamada ao banco passar. Fica abaixo do `respx`,
+    que continua servindo as rotas que um teste simula.
     """
     import httpcore
-    from httpcore._backends.anyio import AnyIOBackend
-    from httpcore._backends.sync import SyncBackend
 
-    def _trava(original):
-        def connect_tcp(self, host, port, *a, **k):
-            if host not in _HOSTS_LOCAIS:
-                raise httpcore.ConnectError(f"teste sem rede: {host}")
-            return original(self, host, port, *a, **k)
-        return connect_tcp
+    def _host(request):
+        host = request.url.host
+        return host.decode() if isinstance(host, bytes) else host
 
-    monkeypatch.setattr(SyncBackend, "connect_tcp", _trava(SyncBackend.connect_tcp))
+    original = httpcore.ConnectionPool.handle_request
+    original_async = httpcore.AsyncConnectionPool.handle_async_request
 
-    async def connect_tcp_async(self, host, port, *a, **k):
-        if host not in _HOSTS_LOCAIS:
-            raise httpcore.ConnectError(f"teste sem rede: {host}")
-        return await original_async(self, host, port, *a, **k)
+    def handle_request(self, request):
+        if _host(request) not in _HOSTS_LOCAIS:
+            raise httpcore.ConnectError(f"teste sem rede: {_host(request)}")
+        return original(self, request)
 
-    original_async = AnyIOBackend.connect_tcp
-    monkeypatch.setattr(AnyIOBackend, "connect_tcp", connect_tcp_async)
+    async def handle_async_request(self, request):
+        if _host(request) not in _HOSTS_LOCAIS:
+            raise httpcore.ConnectError(f"teste sem rede: {_host(request)}")
+        return await original_async(self, request)
+
+    monkeypatch.setattr(httpcore.ConnectionPool, "handle_request", handle_request)
+    monkeypatch.setattr(httpcore.AsyncConnectionPool, "handle_async_request",
+                        handle_async_request)
 
 
 @pytest.fixture
