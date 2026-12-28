@@ -4756,3 +4756,50 @@ textos:
   es: Ambiente en el campo y dentro de credentials, distintos
 - pt: Certificado de produção numa credencial de homologação
   es: Certificado de producción en una credencial de homologación
+- pt: OFF — engine, sem banco (responde na hora)
+  es: OFF — engine, sin banco (responde al instante)
+- pt: 'A engine registra o boleto no próprio serviço: sem credencial, sem rede e sem ambiente — produção
+    e homologação geram o mesmo boleto.'
+  es: 'La engine registra el boleto en el propio servicio: sin credencial, sin red y sin ambiente — producción
+    y homologación generan el mismo boleto.'
+- pt: OFF — o mesmo banco do ON (C6), pela engine
+  es: OFF — el mismo banco del ON (C6), por la engine
+- pt: 'Trocar de caminho é trocar o `provider`: o `banco` fica.'
+  es: 'Cambiar de camino es cambiar el `provider`: el `banco` se queda.'
+- pt: ON — homologação (sandbox do banco)
+  es: ON — homologación (sandbox del banco)
+- pt: '`"ambiente": "homologacao"` dentro de `credentials` (é também o padrão, sem ele): a chamada vai
+    ao sandbox do C6. As credenciais são de exemplo: o banco recusa a autenticação (`424`). Troque pelas
+    suas, ou apague `credentials` e mande o token no `Authorization`.'
+  es: '`"ambiente": "homologacao"` dentro de `credentials` (es también el predeterminado, sin él): la
+    llamada va al sandbox del C6. Las credenciales son de ejemplo: el banco rechaza la autenticación (`424`).
+    Cámbielas por las suyas, o borre `credentials` y envíe el token en el `Authorization`.'
+- pt: ON — produção do banco
+  es: ON — producción del banco
+- pt: '`"ambiente": "producao"` dentro de `credentials`: a chamada vai à produção do C6 e, com credencial
+    real, registra um boleto de verdade. As credenciais são de exemplo: o banco recusa a autenticação
+    (`424`). Troque pelas suas, ou apague `credentials` e mande o token no `Authorization`.'
+  es: '`"ambiente": "producao"` dentro de `credentials`: la llamada va a la producción del C6 y, con credencial
+    real, registra un boleto de verdad. Las credenciales son de ejemplo: el banco rechaza la autenticación
+    (`424`). Cámbielas por las suyas, o borre `credentials` y envíe el token en el `Authorization`.'
+- pt: ON — com o token do POST /credenciais
+  es: ON — con el token del POST /credenciais
+- pt: 'Sem `credentials`: o token `bapi_` no `Authorization` traz a credencial E o ambiente gravados no
+    cadastro. Sem token, `424`.'
+  es: 'Sin `credentials`: el token `bapi_` en el `Authorization` trae la credencial Y el ambiente guardados
+    en el registro. Sin token, `424`.'
+- pt: 'Pix só existe no caminho `on`. `"ambiente": "homologacao"` (ou nenhum): a chamada vai ao sandbox
+    do C6. As credenciais são de exemplo: o banco recusa a autenticação (`424`). Troque pelas suas, ou
+    apague `credentials` e mande o token no `Authorization`.'
+  es: 'Pix solo existe en el camino `on`. `"ambiente": "homologacao"` (o ninguno): la llamada va al sandbox
+    del C6. Las credenciales son de ejemplo: el banco rechaza la autenticación (`424`). Cámbielas por
+    las suyas, o borre `credentials` y envíe el token en el `Authorization`.'
+- pt: '`"ambiente": "producao"`: a chamada vai à produção do C6. As credenciais são de exemplo: o banco
+    recusa a autenticação (`424`). Troque pelas suas, ou apague `credentials` e mande o token no `Authorization`.'
+  es: '`"ambiente": "producao"`: la llamada va a la producción del C6. Las credenciales son de ejemplo:
+    el banco rechaza la autenticación (`424`). Cámbielas por las suyas, o borre `credentials` y envíe
+    el token en el `Authorization`.'
+- pt: OFF — recusado (Pix só existe no ON)
+  es: OFF — rechazado (Pix solo existe en el ON)
+- pt: 'A engine não cria Pix: `provider=off` responde `422` dizendo isso.'
+  es: 'La engine no crea Pix: `provider=off` responde `422` diciéndolo.'

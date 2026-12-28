@@ -443,6 +443,133 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CobrancaIn"
+              },
+              "examples": {
+                "off_engine": {
+                  "summary": "OFF — engine, sin banco (responde al instante)",
+                  "description": "La engine registra el boleto en el propio servicio: sin credencial, sin red y sin ambiente — producción y homologación generan el mismo boleto.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "off",
+                    "banco": "banco_brasil",
+                    "account_config": {
+                      "agencia": "3073",
+                      "conta_corrente": "12345678",
+                      "convenio": "1234567",
+                      "carteira": "18",
+                      "cedente": "Empresa Exemplo LTDA",
+                      "documento_cedente": "11222333000181"
+                    },
+                    "cobranca": {
+                      "valor": "150.00",
+                      "vencimento": "2027-01-10",
+                      "nosso_numero": "123",
+                      "seu_numero": "PED-1",
+                      "pagador": {
+                        "nome": "Joao da Silva",
+                        "documento": "52998224725"
+                      }
+                    }
+                  }
+                },
+                "off_c6": {
+                  "summary": "OFF — el mismo banco del ON (C6), por la engine",
+                  "description": "Cambiar de camino es cambiar el `provider`: el `banco` se queda.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "off",
+                    "banco": "c6",
+                    "account_config": {
+                      "agencia": "3073",
+                      "conta_corrente": "12345678",
+                      "convenio": "1234567",
+                      "carteira": "10",
+                      "cedente": "Empresa Exemplo LTDA",
+                      "documento_cedente": "11222333000181"
+                    },
+                    "cobranca": {
+                      "valor": "150.00",
+                      "vencimento": "2027-01-10",
+                      "nosso_numero": "123",
+                      "seu_numero": "PED-1",
+                      "pagador": {
+                        "nome": "Joao da Silva",
+                        "documento": "52998224725"
+                      }
+                    }
+                  }
+                },
+                "on_homologacao": {
+                  "summary": "ON — homologación (sandbox del banco)",
+                  "description": "`\"ambiente\": \"homologacao\"` dentro de `credentials` (es también el predeterminado, sin él): la llamada va al sandbox del C6. Las credenciales son de ejemplo: el banco rechaza la autenticación (`424`). Cámbielas por las suyas, o borre `credentials` y envíe el token en el `Authorization`.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "on",
+                    "banco": "c6",
+                    "credentials": {
+                      "client_id": "seu-client-id",
+                      "client_secret": "seu-client-secret",
+                      "cert_pem": "<certificado do ambiente>",
+                      "key_pem": "<chave privada>",
+                      "ambiente": "homologacao"
+                    },
+                    "cobranca": {
+                      "valor": "150.00",
+                      "vencimento": "2027-01-10",
+                      "nosso_numero": "123",
+                      "seu_numero": "PED-1",
+                      "pagador": {
+                        "nome": "Joao da Silva",
+                        "documento": "52998224725"
+                      }
+                    }
+                  }
+                },
+                "on_producao": {
+                  "summary": "ON — producción del banco",
+                  "description": "`\"ambiente\": \"producao\"` dentro de `credentials`: la llamada va a la producción del C6 y, con credencial real, registra un boleto de verdad. Las credenciales son de ejemplo: el banco rechaza la autenticación (`424`). Cámbielas por las suyas, o borre `credentials` y envíe el token en el `Authorization`.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "on",
+                    "banco": "c6",
+                    "credentials": {
+                      "client_id": "seu-client-id",
+                      "client_secret": "seu-client-secret",
+                      "cert_pem": "<certificado do ambiente>",
+                      "key_pem": "<chave privada>",
+                      "ambiente": "producao"
+                    },
+                    "cobranca": {
+                      "valor": "150.00",
+                      "vencimento": "2027-01-10",
+                      "nosso_numero": "123",
+                      "seu_numero": "PED-1",
+                      "pagador": {
+                        "nome": "Joao da Silva",
+                        "documento": "52998224725"
+                      }
+                    }
+                  }
+                },
+                "on_token": {
+                  "summary": "ON — con el token del POST /credenciais",
+                  "description": "Sin `credentials`: el token `bapi_` en el `Authorization` trae la credencial Y el ambiente guardados en el registro. Sin token, `424`.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "on",
+                    "banco": "c6",
+                    "cobranca": {
+                      "valor": "150.00",
+                      "vencimento": "2027-01-10",
+                      "nosso_numero": "123",
+                      "seu_numero": "PED-1",
+                      "pagador": {
+                        "nome": "Joao da Silva",
+                        "documento": "52998224725"
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -3472,6 +3599,61 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PixCobrancaIn"
+              },
+              "examples": {
+                "on_homologacao": {
+                  "summary": "ON — homologación (sandbox del banco)",
+                  "description": "Pix solo existe en el camino `on`. `\"ambiente\": \"homologacao\"` (o ninguno): la llamada va al sandbox del C6. Las credenciales son de ejemplo: el banco rechaza la autenticación (`424`). Cámbielas por las suyas, o borre `credentials` y envíe el token en el `Authorization`.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "on",
+                    "banco": "c6",
+                    "credentials": {
+                      "client_id": "seu-client-id",
+                      "client_secret": "seu-client-secret",
+                      "cert_pem": "<certificado do ambiente>",
+                      "key_pem": "<chave privada>",
+                      "ambiente": "homologacao"
+                    },
+                    "pix": {
+                      "valor": "10.00",
+                      "chave": "chave-pix-do-recebedor"
+                    }
+                  }
+                },
+                "on_producao": {
+                  "summary": "ON — producción del banco",
+                  "description": "`\"ambiente\": \"producao\"`: la llamada va a la producción del C6. Las credenciales son de ejemplo: el banco rechaza la autenticación (`424`). Cámbielas por las suyas, o borre `credentials` y envíe el token en el `Authorization`.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "on",
+                    "banco": "c6",
+                    "credentials": {
+                      "client_id": "seu-client-id",
+                      "client_secret": "seu-client-secret",
+                      "cert_pem": "<certificado do ambiente>",
+                      "key_pem": "<chave privada>",
+                      "ambiente": "producao"
+                    },
+                    "pix": {
+                      "valor": "10.00",
+                      "chave": "chave-pix-do-recebedor"
+                    }
+                  }
+                },
+                "off_recusado": {
+                  "summary": "OFF — rechazado (Pix solo existe en el ON)",
+                  "description": "La engine no crea Pix: `provider=off` responde `422` diciéndolo.",
+                  "value": {
+                    "tenant_id": "empresa_123",
+                    "provider": "off",
+                    "banco": "c6",
+                    "pix": {
+                      "valor": "10.00",
+                      "chave": "chave-pix-do-recebedor"
+                    }
+                  }
+                }
               }
             }
           }
