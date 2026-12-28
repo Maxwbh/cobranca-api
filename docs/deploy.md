@@ -31,7 +31,7 @@ docker run -p 8000:8000 -e LOG_LEVEL=info ghcr.io/maxwbh/cobranca-api:latest
 Em produção, **fixe a versão** — `latest` muda a cada release:
 
 ```bash
-docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:3.0.1
+docker run -p 8000:8000 ghcr.io/maxwbh/cobranca-api:3.1.0
 ```
 
 Para buildar do código, `docker build -t cobranca-api .` na raiz do repositório.
@@ -51,9 +51,13 @@ Compose, Kubernetes, Cloud Run, Fly.io, Render, ECS, a sua máquina.
 
 ## 🔐 Variáveis de ambiente
 
+> **Nenhuma variável decide produção ou homologação, nem `on` ou `off`.** Isso é
+> de quem chama: o caminho no `provider`, o ambiente no campo `ambiente` da
+> credencial (sem ele, homologação). A mesma instalação atende um consumidor em
+> produção e outro em homologação ao mesmo tempo.
+
 | Variável | Default | Para quê |
 |---|---|---|
-| `AMBIENTE` | homologação | **`producao` liga a produção dos bancos.** Sem ela, toda chamada a banco vai para o sandbox, e o Itaú (sem sandbox conhecido) é recusado. Confira em `GET /bancos` → `ambiente` |
 | `PORT` | `8000` | Porta que o uvicorn escuta |
 | `LOG_LEVEL` | `info` | Vira o `--log-level` do uvicorn |
 | `CREDENTIAL_DB_PATH` | `/app/data/credentials.db` | Cofre SQLite dos tokens `bapi_` |
@@ -146,7 +150,7 @@ produto é self-hosted, e em desenvolvimento o endereço é `http://localhost:80
 ## ✅ Checklist
 
 - [ ] Imagem fixada numa versão (não `latest`) em produção
-- [ ] `AMBIENTE=producao` **só** na instalação de produção — e `GET /bancos` mostrando `"ambiente": {"nome": "producao"}` e as `base_url` dos bancos certas
+- [ ] Credenciais de produção cadastradas com `"ambiente": "producao"` — `GET /credenciais` devolve o ambiente de cada token
 - [ ] `/health` e `/api/health` respondendo
 - [ ] `/app/data` gravável — volume persistente, ou Postgres para o cofre
 - [ ] Memória compatível com `LOTE_MAX_ITENS`
@@ -171,6 +175,20 @@ Para testes isso é aceitável; para produção, não.
 
 O disco do free tier é **efêmero** — vale tudo o que está em
 [Persistência](#-persistência).
+
+**Variáveis que deixaram de valer (12/2026)** — apague do painel se existirem:
+
+| Variável | Por quê |
+|---|---|
+| `EVENT_WEBHOOK_URL`, `EVENT_WEBHOOK_SECRET` | o destino dos eventos é inscrito pelo consumidor em `PUT /config/webhook-eventos`; a API não lê mais. **Antes de apagar, o consumidor precisa estar inscrito**, senão não há o que reverter |
+| `SUB__<tenant>__URL`, `SUB__<tenant>__SECRET` | idem, por tenant |
+| `AMBIENTE` | o ambiente é o da credencial (`"ambiente": "producao"` no `POST /credenciais` ou junto de `credentials`); a API não lê mais. **Antes de apagar, recadastre as credenciais de produção com o ambiente**, senão elas passam a chamar o sandbox |
+| `C6_REGISTERED_READY`, `SICOOB_REGISTERED_READY`, `INTER_REGISTERED_READY`, `ITAU_REGISTERED_READY` | o caminho é o `provider` do pedido: `on` vai sempre ao banco, `off` sempre à engine. Sem a flag, `on` caía na engine calado; agora vai ao banco |
+| `C6_BASE_URL`, `SICOOB_BASE_URL`, `INTER_BASE_URL`, `ITAU_BASE_URL` e os `_AUTH_URL` | o endereço sai do ambiente da credencial; a API não lê mais |
+| `C6_BILLING_SCHEME` | a carteira (21/15) sai do ambiente da credencial; outra vai em `account_config.billing_scheme` |
+
+Confira depois em `GET /bancos` → `enderecos` para onde cada ambiente chama, e
+em `GET /credenciais` o ambiente de cada token.
 
 **Serviço herdado da v1 (Ruby)** pode ter, no painel, variáveis que hoje não
 fazem nada — o container é uvicorn, não Puma: `PUMA_WORKERS`,

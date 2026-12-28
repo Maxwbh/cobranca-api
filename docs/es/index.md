@@ -71,11 +71,13 @@ online**: C6, Sicoob, Inter e Itaú. El boleto se registra al instante, el Pix
 genera un QR dinámico vinculado al título (**Bolepix**), y la liquidación llega
 por webhook.
 
-> **Itaú, con una salvedad.** El provider existe pero nace **apagado** por la
-> variable `ITAU_REGISTERED_READY`: sin ella, `banco=itau` emite por la engine
-> offline, que tiene el layout 341. El payload de emisión todavía depende del
-> catálogo del banco, que exige login. C6 y Sicoob están homologados; Inter,
-> validado en sandbox. `GET /bancos` dice qué hace **su** instalación con cada uno.
+> **Itaú, con una salvedad.** El provider existe, pero el camino `on` es un
+> **esqueleto**: el payload de emisión todavía depende del catálogo del banco,
+> que exige login. Para emitir el 341 hoy, `provider=off&banco=itau` — la engine
+> offline tiene el layout 341. C6 y Sicoob están homologados; Inter, validado en
+> sandbox. Quien llama decide el camino (`provider=on|off`) y el ambiente (el
+> campo `ambiente` de la credencial, homologación por defecto); `GET /bancos`
+> muestra la dirección de cada banco en cada ambiente.
 
 Es el mismo `POST /cobranca`: cambiar de camino es cambiar un campo
 (`provider: "off"` o `"on"`).

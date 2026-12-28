@@ -48,9 +48,6 @@ def stores_isolados(tmp_path, monkeypatch):
     monkeypatch.setenv("IDEMPOTENCY_DB_PATH", str(tmp_path / "idempotencia.db"))
     monkeypatch.setenv("OUTBOX_DRAIN_INTERVAL", "0")
     monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
-    # Cada teste começa em homologação (o padrão), sem herdar o AMBIENTE de
-    # quem roda a suíte; quem testa produção pede explicitamente.
-    monkeypatch.delenv("AMBIENTE", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
@@ -59,6 +56,46 @@ def stores_isolados(tmp_path, monkeypatch):
     outbox.reset_outbox()
     idempotency.reset_idempotency_store()
     subscriptions.reset_inscricoes()
+
+
+#: Hosts que um teste ainda pode alcançar de verdade: só a própria máquina.
+_HOSTS_LOCAIS = {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+@pytest.fixture(autouse=True)
+def sem_rede_externa(monkeypatch):
+    """Nenhum teste fala com banco nem com host nenhum de fora.
+
+    Regra do projeto: teste contra banco não roda no git. Ela dependia de cada
+    teste lembrar de simular o cliente HTTP — e, com `on` deixando de cair na
+    engine, um teste esquecido chegou ao sandbox do C6 e levou `403 mTLS`.
+    Agora a recusa é do pool de conexões do httpcore, pelo host de DESTINO —
+    não pelo do socket: atrás de um proxy local o socket é `localhost`, e uma
+    trava no socket deixava a chamada ao banco passar. Fica abaixo do `respx`,
+    que continua servindo as rotas que um teste simula.
+    """
+    import httpcore
+
+    def _host(request):
+        host = request.url.host
+        return host.decode() if isinstance(host, bytes) else host
+
+    original = httpcore.ConnectionPool.handle_request
+    original_async = httpcore.AsyncConnectionPool.handle_async_request
+
+    def handle_request(self, request):
+        if _host(request) not in _HOSTS_LOCAIS:
+            raise httpcore.ConnectError(f"teste sem rede: {_host(request)}")
+        return original(self, request)
+
+    async def handle_async_request(self, request):
+        if _host(request) not in _HOSTS_LOCAIS:
+            raise httpcore.ConnectError(f"teste sem rede: {_host(request)}")
+        return await original_async(self, request)
+
+    monkeypatch.setattr(httpcore.ConnectionPool, "handle_request", handle_request)
+    monkeypatch.setattr(httpcore.AsyncConnectionPool, "handle_async_request",
+                        handle_async_request)
 
 
 @pytest.fixture

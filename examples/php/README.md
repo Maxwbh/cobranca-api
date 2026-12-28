@@ -62,9 +62,10 @@ sem rede e sem convênio) — e `banco` diz a **instituição**:
 ['provider' => 'on',  'banco' => 'c6']     // registrado na API do C6
 ```
 
-`provider=on` exige credencial (`POST /credenciais`) **e** o banco ligado nesta
-instalação. `GET /bancos` responde as duas coisas por banco: `registrado_pronto`
-e `caminho_efetivo`.
+`provider=on` vai **sempre** ao banco e exige credencial (`POST /credenciais`);
+sem ela, `424`. Produção ou homologação é da credencial (`'ambiente' =>
+'producao'`; sem ele, homologação). `GET /bancos` → `enderecos` diz para onde
+cada banco é chamado em cada ambiente.
 
 ## 📚 Dados de teste e armadilhas por banco
 

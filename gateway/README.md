@@ -167,73 +167,57 @@ sistemaB → inscrição de eventos do sistemaB (Sistema 2)   # cada consumidor 
                                                           # em PUT /config/webhook-eventos
 ```
 
-## Fallback — o caminho `on` só vale com a flag do banco ligada
-Sem `<BANCO>_REGISTERED_READY`, o caminho `on` é **rebaixado para a engine**
-(pyCobrança): gera o documento localmente, sem credencial de banco. Com a flag,
-vai para a API do banco. O roteamento fica em `registry.build_provider`, e a
-decisão em `registry.registered_ready`.
+## Quem decide é o chamador — on/off e produção/homologação
+Os dois eixos vêm **no pedido**, e variável do serviço nenhuma troca um nem
+outro:
 
-**São duas coisas diferentes, e confundi-las já rendeu uma frase errada aqui.**
-A *homologação* é do banco — acontece fora deste repositório e nada no código
-sabe dela. A *flag* é do ambiente: define quando aquele deploy passa a usar a
-via registrada. A flag nasce desligada em todo lugar, inclusive em produção
-depois de homologado, até alguém ligá-la; ela não é, e nunca foi, um registro
-de homologação.
-
-Estado da homologação em 26/10/2026 — informado pela operação, não medido
-daqui:
-
-| Banco | Homologado | Flag do ambiente |
+| Eixo | Onde o chamador diz | Sem dizer |
 |---|---|---|
-| C6 | ✅ | `C6_REGISTERED_READY=true` |
-| Sicoob | ✅ | `SICOOB_REGISTERED_READY=true` |
-| Inter | ainda não | `INTER_REGISTERED_READY` — ligue quando homologar |
-| Itaú | ainda não | `ITAU_REGISTERED_READY` — ligue quando homologar |
+| **Caminho** | `provider`: `on` (API do banco) ou `off` (engine pyCobrança) | `provider` ausente segue o contrato antigo (offline) |
+| **Ambiente** | `ambiente` da credencial: `homologacao` ou `producao` — no `POST /credenciais`, ou dentro de `credentials` no corpo ou em `X-Bank-Credentials` | homologação: os bancos são chamados no sandbox |
 
-Nenhum arquivo de deploy do repositório (`docker-compose.yml`, `render.yaml`)
-define essas variáveis — é configuração do ambiente, por deploy.
+- `on` vai **sempre** ao banco. Sem credencial, `424` dizendo o que falta —
+  nunca um `201` da engine no lugar.
+- `off` vai **sempre** à engine, que roda dentro do serviço e não chama banco
+  nenhum: produção ou homologação não muda nada ali. O que torna um boleto
+  offline "de verdade" são os dados do convênio no `account_config` — pago, o
+  dinheiro entra na conta indicada.
+- O endereço de cada banco em cada ambiente está em `core/ambiente.py` e sai em
+  `GET /bancos` → `enderecos`. O Itaú não tem sandbox conhecido: credencial de
+  homologação é recusada com `422`, em vez de ir à produção.
+- Certificado de um ambiente cadastrado no outro (o host do CN diz o ambiente)
+  é recusado no `POST /credenciais` com `422`.
+- Passo a passo de cada ambiente, por banco:
+  [Produção e homologação](../docs/api/producao-e-homologacao.md).
+- A carteira do C6 é `21` em homologação e `15` em produção;
+  `account_config.billing_scheme` escolhe outra.
+
+> **Até 12/2026 eram variáveis do serviço**, e cada uma decidia por todos os
+> consumidores: `<BANCO>_REGISTERED_READY` desligada trocava `on` por `off`
+> calada (a chamada respondia `201` sem ter passado pelo banco), `AMBIENTE`
+> escolhia produção ou sandbox, `<BANCO>_BASE_URL`/`_AUTH_URL` desviavam o
+> endereço e `C6_BILLING_SCHEME` a carteira. Nenhuma delas é lida mais.
 
 > **Ressalva sobre o Sicoob, que está no [registro de homologação](../docs/homologacao/README.md).**
 > O sandbox dele é **mock de schema**: a evidência atesta roteamento, contrato
 > e normalização, não comportamento do banco — nenhum boleto foi registrado e
-> nenhum Pix criado. Ligar `SICOOB_REGISTERED_READY=true` manda cobrança real
-> por um caminho cuja única prova automatizada é contra um mock. Vale uma
-> emissão de verdade, conferida no extrato, antes de abrir para volume.
+> nenhum Pix criado. Credencial de produção do Sicoob manda cobrança real por
+> um caminho cuja única prova automatizada é contra um mock. Vale uma emissão
+> de verdade, conferida no extrato, antes de abrir para volume.
 
-Medido com `provider=on` e a flag ausente, para os quatro bancos:
-
-| `banco` | flag ausente | flag `=true` |
-|---|---|---|
-| `c6` | `PyCobrancaProvider` | `C6Provider` |
-| `sicoob` | `PyCobrancaProvider` | `SicoobProvider` |
-| `inter` | `PyCobrancaProvider` | `InterProvider` |
-| `itau` | `PyCobrancaProvider` | `ItauProvider` |
-
-> **Esta seção dizia o contrário sobre o Inter, e era o aviso mais caro do
-> arquivo.** O texto afirmava que o 077 estava *fora* do mecanismo de propósito,
-> porque "a engine offline não tem o layout do 077" e cair nela emitiria boleto
-> **registrado no banco errado**. A premissa deixou de valer quando o Inter
-> entrou como 19º banco da engine: `GET /bancos` publica `caminhos: ["on",
-> "off"]` e `fallback_offline: "inter"`, e `build_provider` devolve
-> `PyCobrancaProvider` — o rebaixamento que o texto garantia não acontecer.
-> Quem lesse o README decidiria sem flag confiando num `424` que não vem.
+> **Itaú `on` é esqueleto:** paths e payload ainda não confirmados (o catálogo
+> do banco exige login). Para emitir o 341 hoje, `provider=off`.
 
 ## Configuração (env)
 | Var | Para quê |
 |---|---|
-| `C6_REGISTERED_READY` | `true` usa a cobrança registrada do C6; default cai no offline |
-| `SICOOB_REGISTERED_READY` | `true` usa a cobrança registrada do Sicoob; default cai no offline |
-| `INTER_REGISTERED_READY` | `true` usa a cobrança registrada do Inter; default cai no offline |
-| `ITAU_REGISTERED_READY` | `true` usa a cobrança registrada do Itaú; default cai no offline |
 | `VAULT__<tenant>__<provider>__*` | **fallback** de credenciais por tenant — o padrão é o consumidor enviar `credentials` no request (corpo nos POSTs; header `X-Bank-Credentials` em GET/DELETE), sem gravar nada no servidor |
-| `AMBIENTE` | **`producao` é a única forma de falar com a produção dos bancos.** Sem a variável, ou com qualquer outro valor, é homologação: C6, Sicoob e Inter no sandbox, e o Itaú (sem sandbox conhecido) recusado com `422`. O consumidor não escolhe o ambiente. `GET /bancos` mostra o ambiente e a `base_url` de cada banco |
-| `C6_BASE_URL` / `C6_AUTH_URL`, `SICOOB_BASE_URL` / `SICOOB_AUTH_URL`, `INTER_BASE_URL` / `INTER_AUTH_URL`, `ITAU_BASE_URL` / `ITAU_AUTH_URL` | **só para apontar a um mock ou túnel**: sobrepõem o endereço do banco, mas não mudam o `AMBIENTE`. Sem elas, o endereço sai do ambiente (`core/ambiente.py`) |
-| `C6_BILLING_SCHEME` | carteira C6; sem ela, `21` em homologação e `15` em produção |
 | `WEBHOOK_TOKEN__<BANCO>` | token do webhook de **entrada** (ex.: `WEBHOOK_TOKEN__C6`) — 401 se divergir. **Obrigatório**: sem ele a rota recusa |
 | `WEBHOOK_ALLOW_UNAUTHENTICATED` | `1` aceita webhook sem token (comportamento anterior a 2.2.0) — **inseguro**, ver abaixo |
 | `WEBHOOK_CONFIRM` | `0` desliga a reconsulta ao banco antes de propagar `liquidado` (default: ligada) |
 | `WEBHOOK_URL_PERMITE_LOCAL` | `1` aceita `http://` e destino não roteável em `/config/webhook-*` — só para homologação com túnel local |
 | `UPLOAD_MAX_BYTES` | Teto por arquivo nas rotas `/api/*` de upload (default 10 MB) — acima disso, `413` |
+| `HEADER_JSON_MAX_BYTES` | Teto do JSON de resultado nos cabeçalhos das rotas em lote (default `8192`); acima disso sai truncado e sinalizado, e o detalhe vem por `include_data=true`. Atrás de proxy com limite menor de cabeçalho (nginx, ALB), use ex.: `6144` |
 | `WEBHOOK_DEDUP` | `0` desliga o dedup de reentrega do banco (default: ligado) |
 | `OUTBOX_DRAIN_INTERVAL` | segundos entre drenagens da fila de push (default `30`; `0` desliga a thread **e a limpeza**) |
 | `WEBHOOK_INBOX_RETENCAO_DIAS` | idade máxima das marcas de dedup (default `7`) |
@@ -244,6 +228,11 @@ Medido com `provider=on` e a flag ausente, para os quatro bancos:
 | `SUPABASE_DB_URL` / `DATABASE_URL` | Postgres/Supabase p/ o store de tokens de credencial (senão SQLite) |
 | `CREDENTIAL_DB_SCHEMA` | schema Postgres do store — **próprio, fora do `public`** (default `boleto_api`; no Supabase, não expor no PostgREST) |
 | `CREDENTIAL_DB_PATH` | caminho do SQLite do store de tokens (default `credentials.db`) |
+| `JOB_DB_PATH` | SQLite dos jobs em lote (default: o mesmo `CREDENTIAL_DB_PATH`) |
+| `DB_SCHEMA` | schema Postgres de idempotência, outbox e inscrições de eventos (default `boleto_api`). **Não é o mesmo** que `CREDENTIAL_DB_SCHEMA`, que vale para credenciais e jobs: com Postgres em schema próprio, defina as duas com o mesmo valor |
+| `COBRANCA_ERRO_HTTP` | `1` faz `POST /cobranca` com `status: "erro"` responder `422` em vez de `201` (o corpo não muda). Default desligado; vira o padrão na 4.0.0 |
+| `BOLETO_ACEITA_CAMPO_DESCONHECIDO` | `1` volta a descartar calado o campo que a engine não conhece, em vez de recusar com sugestão. Válvula temporária para uma integração antiga; sai na 4.0.0 |
+| `ITAU_SCOPES` / `ITAU_PATH_BOLETOS` | escopos OAuth (separados por espaço) e caminho da API de boletos do Itaú — o contrato ainda não foi confirmado com o banco, por isso sai por variável |
 
 ### Webhook de entrada — por que ele agora recusa por padrão
 

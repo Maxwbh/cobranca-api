@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Header, Response
+
+from app.routers import _exemplos_swagger as exemplos
 
 from app.core.vault import Vault, get_vault
 from app.routers._capacidades import exige_capacidade_antes_da_credencial
@@ -33,7 +35,7 @@ _LOCATION = {
 _CREDS_HEADER = Header(
     default=None,
     alias="X-Bank-Credentials",
-    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*.",
+    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Fallback: cofre VAULT__*. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.",
 )
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
@@ -62,8 +64,8 @@ def _provider(tenant_id: str, provider: Provider, account_config: dict, vault: V
 @router.post("", response_model=PixCobrancaOut, status_code=201,
              responses={201: {"headers": {"Location": _LOCATION}}})
 def criar(
-    body: PixCobrancaIn,
     response: Response,
+    body: PixCobrancaIn = Body(openapi_examples=exemplos.PIX),
     authorization: str | None = _AUTH_HEADER,
     vault: Vault = Depends(get_vault),
 ) -> PixCobrancaOut:

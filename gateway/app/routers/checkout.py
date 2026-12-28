@@ -41,7 +41,7 @@ from app.schemas import (
 router = APIRouter(prefix="/checkout", tags=["checkout"])
 
 _CREDS_HEADER = Header(default=None, alias="X-Bank-Credentials",
-                       description="Credenciais do banco (JSON base64) — só memória.")
+                       description="Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.")
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 _IDEMPOTENCIA_HEADER = Header(
     default=None, alias="Idempotency-Key",

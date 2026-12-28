@@ -410,24 +410,51 @@ Se ainda assim houver problemas, reporte um issue com arquivo de exemplo.
 
 ## Erros Comuns — Banco online: produção ou homologação
 
-Quem decide é a instalação, em `AMBIENTE`: `producao` chama a produção dos
-bancos; sem a variável, o sandbox. Comece sempre por `GET /bancos`, que diz o
-`ambiente` e a `base_url` de cada banco.
+Quem decide é a **credencial**, no campo `ambiente` (`homologacao` |
+`producao`): no `POST /credenciais`, ou como `"ambiente"` dentro de
+`credentials` no corpo ou em `X-Bank-Credentials`. Sem ele, homologação — o
+sandbox do banco. Até 12/2026 era a variável `AMBIENTE` do serviço, igual para
+todos os consumidores; ela não é lida mais. `GET /credenciais` diz o `ambiente`
+do token, e `GET /bancos` → `enderecos` diz para onde cada banco é chamado em
+cada ambiente. Passo a passo de cada ambiente em
+[Produção e homologação](producao-e-homologacao.md).
+
+O caminho `off` não passa por aqui: a engine não chama banco, e o ambiente não
+muda nada nela.
 
 ### 1. `422` "não tem sandbox conhecido" (Itaú)
 
-A instalação está em homologação, e o Itaú não tem sandbox conhecido. A chamada
-é recusada para não ir à produção calada. Para homologar, defina `ITAU_BASE_URL`
-e `ITAU_AUTH_URL` com o sandbox que o banco fornecer; para produção,
-`AMBIENTE=producao`.
+A credencial é de homologação (ou não declarou ambiente), e o Itaú não tem
+sandbox conhecido. A recusa vem no `POST /credenciais` e em cada chamada com
+`credentials` no pedido, para nada ir à produção calado. Para
+produção, cadastre a credencial com `"ambiente": "producao"`. Para emitir o 341
+sem a API do banco, `provider=off`.
 
-### 2. Credencial de produção recusada (`403` mTLS, "credencial inválida")
+### 2. `422` "ambiente '...' inválido"
 
-Quase sempre é certificado de produção contra a base do sandbox — o padrão
-quando `AMBIENTE` não está definido. Confira `GET /bancos`: se `ambiente.nome`
-for `homologacao` numa instalação que devia ser de produção, falta
-`AMBIENTE=producao` no serviço. O `client_id` e o `secret` provavelmente estão
-certos.
+O valor não é `homologacao` nem `producao` (também valem `sandbox`, `hml`,
+`prod`, `prd`, `production` e as grafias com acento). A API recusa em vez de
+adivinhar.
+
+### 3. `422` no `POST /credenciais`: "o certificado é de '...', mas a credencial é de ..."
+
+O host do CN do certificado é do outro ambiente (ex.: `baas-api-sandbox` com
+`ambiente=producao`). Cadastre com o ambiente do certificado, ou mande o
+certificado do ambiente pedido.
+
+### 4. Credencial de produção recusada (`403` mTLS, "credencial inválida")
+
+Quase sempre é credencial de produção cadastrada sem `ambiente` — e por isso
+chamando o sandbox. Confira `GET /credenciais`: se `ambiente` vier
+`homologacao`, recadastre com `"ambiente": "producao"`. O `client_id` e o
+`secret` provavelmente estão certos.
+
+### 5. `424` com `provider=on`
+
+`on` vai sempre ao banco, e sem credencial (token, `credentials` ou cofre) a
+chamada para em `424` dizendo o que falta. Até 12/2026, com
+`<BANCO>_REGISTERED_READY` desligada, o `on` caía na engine e respondia `201`
+sem ter passado pelo banco; agora não cai. Para a engine, `provider=off`.
 
 ## Checklist de Debug
 

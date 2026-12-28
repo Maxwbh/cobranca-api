@@ -134,17 +134,18 @@ def test_provider_legado_pycobranca_continua_offline(client, monkeypatch):
 
 # --- o gate de homologação é do BANCO, não do caminho ------------------------
 
-def test_on_sem_flag_rebaixa_para_a_engine(client, monkeypatch):
-    monkeypatch.delenv("ITAU_REGISTERED_READY", raising=False)
+def test_on_nunca_e_rebaixado_para_a_engine(client, monkeypatch):
+    """Sem credencial, `on` responde 424 — antes, sem a flag, saía 201 da engine."""
+    monkeypatch.delenv("VAULT__empresa1__itau__client_id", raising=False)
+    monkeypatch.setenv("ITAU_REGISTERED_READY", "false")  # não vale mais nada
     calls = _sem_rede(monkeypatch)
     r = client.post("/cobranca", json=_corpo("on", "itau"))
-    assert r.status_code == 201
-    assert calls == [], "banco não homologado não recebe chamada"
-    assert r.json()["codigo_barras"].startswith("341")
+    assert r.status_code in (422, 424), r.text
+    assert calls == []
 
 
 def test_on_com_flag_chama_o_banco(client, monkeypatch):
-    monkeypatch.setenv("AMBIENTE", "producao")  # o Itaú não tem sandbox conhecido
+    monkeypatch.setenv("VAULT__empresa1__itau__ambiente", "producao")  # o Itaú não tem sandbox conhecido
     monkeypatch.setenv("ITAU_REGISTERED_READY", "true")
     monkeypatch.setenv("VAULT__empresa1__itau__client_id", "cid")
     monkeypatch.setenv("VAULT__empresa1__itau__client_secret", "sec")
@@ -182,26 +183,17 @@ def test_alterar_aceita_provider_mais_banco(client, monkeypatch):
 
 # --- catálogo: o que o banco faz × o que ESTA instalação faz ------------------
 
-def test_catalogo_diz_o_caminho_efetivo_da_instalacao(client, monkeypatch):
-    monkeypatch.setenv("C6_REGISTERED_READY", "true")
-    monkeypatch.delenv("ITAU_REGISTERED_READY", raising=False)
+def test_catalogo_diz_caminhos_e_enderecos_sem_flag_nenhuma(client):
     dados = client.get("/bancos").json()
     assert set(dados["caminhos"]) >= {"on", "off"}
     bancos = {b["id"]: b for b in dados["bancos"]}
-
-    c6 = bancos["c6"]
-    assert c6["registrado_pronto"] is True and c6["caminho_efetivo"] == "on"
-    assert c6["fallback_offline"] == "banco_c6"
-
-    itau = bancos["itau"]
-    assert itau["registrado_pronto"] is False
-    assert itau["caminho_efetivo"] == "off", "sem a flag, `on` emite pela engine"
-    assert itau["flag"] == "ITAU_REGISTERED_READY"
-
-    # O Inter não tinha para onde cair enquanto a engine não tinha o layout 077.
-    # Com a 1.1.1 ele passa a existir nos dois caminhos, como o C6, o Sicoob e
-    # o Itaú — e o catálogo é onde isso aparece para quem integra.
-    assert bancos["inter"]["fallback_offline"] == "inter"
+    for b in bancos.values():
+        for campo in ("registrado_pronto", "caminho_efetivo", "fallback_offline", "flag"):
+            assert campo not in b, f"{b['id']}: `{campo}` descrevia o rebaixamento que saiu"
+    assert bancos["c6"]["enderecos"] == {
+        "homologacao": "https://baas-api-sandbox.c6bank.info",
+        "producao": "https://baas-api.c6bank.info"}
+    assert bancos["itau"]["enderecos"]["homologacao"] is None
     assert bancos["inter"]["caminhos"] == ["on", "off"]
 
 

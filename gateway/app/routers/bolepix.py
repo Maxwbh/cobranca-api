@@ -29,7 +29,7 @@ from app.schemas import (EXTERNAL_REFERENCE_ID, Banco, BolepixIn, CobrancaOut,
 router = APIRouter(prefix="/bolepix", tags=["bolepix"])
 
 _CREDS_HEADER = Header(default=None, alias="X-Bank-Credentials",
-                       description="Credenciais do banco (JSON base64) — só memória.")
+                       description="Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.")
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
 _ALTERNATIVA = ("Bolepix é exclusivo do C6 (/v2/bank_slips) — use `banco=c6`. Boleto sem o "
@@ -155,7 +155,7 @@ def criar(body: BolepixIn, response: Response, authorization: str | None = _AUTH
     }
     if not dados["payment_method"]["bank_slip"].get("billing_scheme"):
         from app.core import ambiente
-        dados["payment_method"]["bank_slip"]["billing_scheme"] = ambiente.carteira_c6()
+        dados["payment_method"]["bank_slip"]["billing_scheme"] = ambiente.carteira_c6(p.ambiente)
     if bp.dias_apos_vencimento is not None:
         dados["days_after_due_date"] = bp.dias_apos_vencimento
     dados["payment_method"]["pix"] = {"key": chave, "type": "EVP"}

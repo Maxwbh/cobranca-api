@@ -37,7 +37,7 @@ from app.schemas import (
 router = APIRouter(prefix="/pix-automatico", tags=["pix-automatico"])
 
 _CREDS_HEADER = Header(default=None, alias="X-Bank-Credentials",
-                       description="Credenciais do banco (JSON base64) — só memória.")
+                       description="Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.")
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
 # O txid do cobr é o mesmo da cob/cobv — e a regra valia só lá. Aqui `abc`,

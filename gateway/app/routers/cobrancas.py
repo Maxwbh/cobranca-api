@@ -35,7 +35,7 @@ router = APIRouter(prefix="/cobrancas", tags=["cobranca"])
 
 _CREDS_HEADER = Header(
     default=None, alias="X-Bank-Credentials",
-    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas.")
+    description="Credenciais do banco (JSON em base64) — só memória, nunca persistidas. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.")
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
 #: Janela máxima. O Inter não publica limite de período, mas coleção sem teto é

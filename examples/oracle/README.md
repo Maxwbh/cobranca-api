@@ -158,11 +158,13 @@ com a validação de assinatura que não pode faltar.
 
 `ORA-24247` (ACL) ou `ORA-29024` (certificado) → revise o [`acl_setup.sql`](./acl_setup.sql).
 
-**`201` com `status: erro` numa chamada online** é o caso que mais engana: o
-banco está desligado nesta instalação (`<BANCO>_REGISTERED_READY`), o caminho
-`on` foi rebaixado para a engine e o `account_config` que a API do banco pede
-não basta para ela. Confira antes em `GET /bancos` — `registrado_pronto` e
-`caminho_efetivo` respondem por banco.
+**`p_provider => 'on'` vai sempre ao banco**; sem credencial, `424`. Até
+12/2026 `<BANCO>_REGISTERED_READY` desligada no servidor trocava o `on` pela
+engine calada, e a chamada voltava `201` com `status: erro`; agora não troca.
+**Produção ou homologação é da credencial**: `"ambiente":"producao"` dentro do
+JSON de `cadastrar_credenciais` chama a produção; sem ele, o sandbox.
+`GET /credenciais` diz o ambiente do token, e `GET /bancos` → `enderecos` o
+endereço de cada banco em cada um.
 
 ## `p_provider` e `p_banco`: caminho e instituição
 

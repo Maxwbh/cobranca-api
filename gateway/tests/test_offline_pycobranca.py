@@ -1216,33 +1216,20 @@ def test_a_versao_da_engine_na_spec_e_a_instalada():
         "mostra e o integrador copia.")
 
 
-# ------------------------------------------------------------------- catálogo
-#
-# `GET /bancos` é a rota para onde o resto da documentação manda quem precisa da
-# matriz exata ("`GET /bancos` responde a matriz exata, por introspecção"). Se
-# ela mentir, mente tudo que aponta para ela.
-def test_caminho_efetivo_e_o_que_a_cobranca_faz_de_verdade(client, monkeypatch):
-    """A promessa central do catálogo, medida nos dois estados da flag."""
-    monkeypatch.setenv("AMBIENTE", "producao")  # o Itaú não tem sandbox conhecido
+def test_on_vai_ao_banco_qualquer_que_seja_a_flag_antiga(client, monkeypatch):
+    """`ITAU_REGISTERED_READY` ligada ou não: `on` vai ao banco (aqui, 424 por
+    falta de credencial) e `off` vai à engine. Quem escolhe é o chamador."""
     conta = {"agencia": "1234", "conta_corrente": "12345", "carteira": "109",
              "convenio": "12345", "cedente": "E", "documento_cedente": "11222333000181",
              "nosso_numero": "123"}
     corpo = {"tenant_id": "t", "provider": "on", "banco": "itau", "account_config": conta,
              "cobranca": {"valor": 150.0, "vencimento": "2027-12-30", "seu_numero": "P1",
                           "pagador": {"nome": "J", "documento": "52998224725"}}}
-
-    def catalogo():
-        return next(b for b in client.get("/bancos").json()["bancos"] if b["id"] == "itau")
-
-    monkeypatch.delenv("ITAU_REGISTERED_READY", raising=False)
-    assert catalogo()["caminho_efetivo"] == "off"
-    r = client.post("/cobranca", json=corpo)
-    assert r.status_code == 201 and r.json()["linha_digitavel"], "devia sair pela engine"
-
-    monkeypatch.setenv("ITAU_REGISTERED_READY", "true")
-    assert catalogo()["caminho_efetivo"] == "on"
-    # foi ao banco: sem credencial no cofre, 424 — e não um 201 da engine
-    assert client.post("/cobranca", json=corpo).status_code == 424
+    for flag in ("", "true"):
+        monkeypatch.setenv("ITAU_REGISTERED_READY", flag)
+        assert client.post("/cobranca", json=corpo).status_code == 424
+        r = client.post("/cobranca", json={**corpo, "provider": "off"})
+        assert r.status_code == 201 and r.json()["linha_digitavel"], "off é a engine"
 
 
 def test_capacidades_novas_discriminam_os_bancos(client):
@@ -1356,7 +1343,9 @@ def test_revogacao_invalida_o_token_na_hora(client):
         "credentials": {"client_id": "i"}}).json()["token"]
     cab = {"Authorization": f"Bearer {token}"}
     alvo = ("/cobranca/1", {"tenant_id": "rev", "provider": "on", "banco": "c6"})
-    assert client.get(alvo[0], params=alvo[1], headers=cab).status_code == 200
+    # O token abre a credencial: a chamada segue para o banco (que a suíte não
+    # alcança) em vez de parar na autenticação da API (401).
+    assert "upstream" in client.get(alvo[0], params=alvo[1], headers=cab).json()
     assert client.delete("/credenciais", headers=cab).status_code == 204
     assert client.get(alvo[0], params=alvo[1], headers=cab).status_code == 401
     assert client.delete("/credenciais", headers=cab).status_code == 401
@@ -1369,14 +1358,16 @@ def test_apelido_legado_e_o_modelo_novo_compartilham_a_credencial(client):
         "credentials": {"client_id": "i"}}).json()["token"]
     r = client.get("/cobranca/1", params={"tenant_id": "b", "provider": "on", "banco": "c6"},
                    headers={"Authorization": f"Bearer {t_legado}"})
-    assert r.status_code == 200, r.text
+    # O token abriu a credencial: a chamada seguiu para o banco (que a suíte
+    # não alcança), em vez de parar no 401 da API.
+    assert r.status_code != 401 and "upstream" in r.json(), r.text
 
     t_novo = client.post("/credenciais", json={
         "tenant_id": "d", "provider": "on", "banco": "c6",
         "credentials": {"client_id": "i"}}).json()["token"]
     r = client.get("/cobranca/1", params={"tenant_id": "d", "provider": "c6"},
                    headers={"Authorization": f"Bearer {t_novo}"})
-    assert r.status_code == 200, r.text
+    assert r.status_code != 401 and "upstream" in r.json(), r.text
 
 
 # --------------------------------------------------------------------- cobrança
@@ -1453,12 +1444,12 @@ def test_location_do_201_e_seguivel(client):
     assert seguido.status_code == 200, seguido.text
 
 
-@pytest.mark.parametrize("provider,banco", [("off", "banco_brasil"), ("on", "c6"), ("c6", None)])
+@pytest.mark.parametrize("provider,banco", [("off", "banco_brasil"), ("off", "c6")])
 def test_location_e_seguivel_nos_dois_modelos(client, provider, banco):
     """O `banco` ficou de fora do `Location` quando o segundo eixo nasceu: o
     header apontava para `422` justamente no modelo NOVO, e são no legado
     (`provider=c6`), que carrega o banco no próprio valor."""
-    conta = {**CONTA_BB, "carteira": "10"} if provider != "off" else dict(CONTA_BB)
+    conta = {**CONTA_BB, "carteira": "10"} if banco == "c6" else dict(CONTA_BB)
     corpo = {"tenant_id": "t", "provider": provider, "account_config": conta,
              "cobranca": COBRANCA}
     if banco:

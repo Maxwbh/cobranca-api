@@ -181,7 +181,8 @@ class CobrancaIn(BaseModel):
         description=(
             "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, "
             "pfx_base64, pfx_password). Usadas só em memória, nunca persistidas. "
-            "Se omitidas, caem no cofre do servidor (VAULT__*)."
+            "Se omitidas, caem no cofre do servidor (VAULT__*). Produção: "
+            "`\"ambiente\": \"producao\"` aqui dentro; sem ele, homologação."
         ),
     )
 
@@ -272,7 +273,8 @@ class PixCobrancaIn(BaseModel):
         default=None,
         description=(
             "Credenciais do banco enviadas NO REQUEST (client_id, client_secret, "
-            "pfx_base64, pfx_password). Só em memória; fallback: cofre VAULT__*."
+            "pfx_base64, pfx_password). Só em memória; fallback: cofre VAULT__*. "
+            "Produção: `\"ambiente\": \"producao\"` aqui dentro; sem ele, homologação."
         ),
     )
 
@@ -742,6 +744,22 @@ class CredencialIn(BaseModel):
             "pfx_password": "senha-do-certificado",
         }],
     )
+    ambiente: str | None = Field(
+        default=None, examples=["producao"],
+        description="`homologacao` ou `producao`: **quem chama decide** para onde as chamadas "
+                    "com este token vão. Sem o campo, homologação — os bancos são chamados no "
+                    "sandbox, e o Itaú, que não tem sandbox conhecido, é recusado com `422` já "
+                    "aqui. Aceita também `hml`/`sandbox` e `prd`/`prod`/`production`; outro "
+                    "valor é `422`. Gravado cifrado junto das credenciais. Certificado de um "
+                    "ambiente cadastrado no outro é recusado com `422`. Homologação e produção "
+                    "ao mesmo tempo: um cadastro, e um token, por ambiente.")
+
+    @field_validator("ambiente")
+    @classmethod
+    def _ambiente_valido(cls, v: str | None) -> str | None:
+        from app.core import ambiente as amb
+
+        return None if v is None else amb.normalizar(v)
 
 
 class CertificadoOut(BaseModel):
@@ -777,7 +795,7 @@ class CertificadoOut(BaseModel):
                     "banco não carimba host no CN (o do Inter é só o nome da aplicação).")
     base_em_uso: str | None = Field(
         default=None, examples=["https://baas-api-sandbox.c6bank.info"],
-        description="Para onde ESTE servidor está apontado naquele banco.")
+        description="Para onde as chamadas com esta credencial vão, no ambiente dela.")
     ambiente_confere: bool | None = Field(
         default=None, examples=[True],
         description="O certificado é do mesmo ambiente da `base_em_uso`? `false` significa "
@@ -803,6 +821,9 @@ class CredencialOut(BaseModel):
     tenant_id: str
     provider: Provider
     banco: Banco | None = campo_banco("Instituição destas credenciais (eco do request).")
+    ambiente: str = Field(default="homologacao", examples=["producao"],
+                          description="Para onde as chamadas com este token vão: "
+                                      "`homologacao` (sandbox) ou `producao`.")
     certificado: CertificadoOut | None = Field(
         default=None,
         description="Metadado do certificado mTLS enviado, quando há. Vem no cadastro "

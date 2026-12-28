@@ -160,6 +160,7 @@ ambas por **introspecção do código** (não há como envelhecer).
 | Guia | Para quê |
 |---|---|
 | [Gateway Python](api/gateway-python.md) | Credenciais, cobrança online, Pix, conciliação e webhooks |
+| [Produção e homologação](api/producao-e-homologacao.md) | Como montar cada ambiente: o ambiente vai na credencial, o caminho no `provider` |
 | [Validação de campos](api/validacao-campos.md) | Regras por banco — tamanhos, carteiras, nosso número, CNPJ alfanumérico |
 | [Encargos na remessa](api/encargos.md) | Multa, juros, desconto, IOF, abatimento e protesto no CNAB |
 | [Pix em boletos](api/pix.md) | Bolepix — BR Code EMV e QR no boleto e na remessa |
@@ -192,7 +193,7 @@ clonar e sem buildar:
 docker run -p 8000:8000 -e LOG_LEVEL=info ghcr.io/maxwbh/cobranca-api:latest
 ```
 
-Em produção, fixe a versão (`ghcr.io/maxwbh/cobranca-api:3.0.1`) em vez de
+Em produção, fixe a versão (`ghcr.io/maxwbh/cobranca-api:3.1.0`) em vez de
 `latest`. Para mexer no código, o caminho é o clone:
 
 ```bash

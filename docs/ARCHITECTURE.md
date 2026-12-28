@@ -1,6 +1,6 @@
 # Arquitetura da Cobranca-API
 
-> **Versão:** 3.0.1 — serviço único, 100% Python.
+> **Versão:** 3.1.0 — serviço único, 100% Python.
 
 Como o serviço é montado por dentro: camadas, módulos, fluxo de uma
 requisição e as decisões que explicam por que está assim.
@@ -72,15 +72,18 @@ fala com HTTP do cliente.** Cada camada só conhece a de baixo.
 Decide **quem** atende e **com quais credenciais**:
 
 ```python
-build_provider(...)        # com fallback offline quando o banco não está pronto
-build_rest_provider(...)   # SEM fallback — Pix/conciliação só existem online
+build_provider(...)        # on → API do banco; off → engine. Quem escolhe é o `provider`
+build_rest_provider(...)   # só on — Pix/conciliação só existem online
 ```
 
 Dois detalhes que não são óbvios:
 
-- **`registered_ready()`** — enquanto a cobrança registrada de um banco não está
-  homologada, o `/cobranca` cai no caminho offline em vez de falhar. Liga-se por
-  banco com `C6_REGISTERED_READY=true`.
+- **O caminho e o ambiente vêm do pedido.** `on` vai sempre ao banco (sem
+  credencial, `424`) e `off` sempre à engine; o endereço sai de
+  `core/ambiente.py` pelo `ambiente` da credencial (`homologacao` por padrão).
+  Até 12/2026 `<BANCO>_REGISTERED_READY` desligada fazia o `/cobranca` cair no
+  offline calado, e `AMBIENTE` escolhia o ambiente para todos; nenhuma das duas
+  é lida mais.
 - **`eh_offline()`** — um único ponto decide se o provider é offline. As rotas
   REST usam `build_rest_provider`, que barra o offline com 422 em vez de deixar
   a chamada seguir sem provider válido.
@@ -105,7 +108,7 @@ de lista manual que envelhece.
 | `c6.py` | C6 Bank — boleto, Pix, Bolepix, Pix Automático, extrato, C6 Pay, webhooks |
 | `sicoob.py` | Sicoob — boleto, Pix, Pix Automático, extrato (mensal) |
 | `inter.py` | Banco Inter — boleto híbrido (QR Pix no mesmo documento), Pix, Pix Automático, extrato, webhook |
-| `itau.py` | Itaú — esqueleto de emissão/instrução/consulta, **desligado** por `ITAU_REGISTERED_READY`; sem PDF (quem desenha é a engine) e sem Pix Automático |
+| `itau.py` | Itaú — esqueleto de emissão/instrução/consulta, contrato **a confirmar** (para emitir o 341 hoje, `provider=off`); sem PDF (quem desenha é a engine) e sem Pix Automático |
 | `offline_engine.py` | `PyCobrancaProvider` — engine local, sem credencial |
 | `bacen_pix.py` | Dialeto Pix comum (BACEN) reaproveitado pelos bancos REST |
 
@@ -218,7 +221,7 @@ postman/               # requests com IDs de rastreabilidade (BC-xxx)
 
 ## Números
 
-| | v3.0.1 |
+| | v3.1.0 |
 |---|---|
 | Linguagem | 100% Python |
 | Processos no container | 1 |

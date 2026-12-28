@@ -2,9 +2,11 @@
 
 > **Status:** o provider **existe** (`gateway/app/providers/itau.py`) e o banco
 > aparece no `GET /bancos`, mas os paths e o payload de emissão ainda **não
-> foram confirmados** — o catálogo exige login. Por isso ele nasce **desligado**
-> por `ITAU_REGISTERED_READY`: sem a flag, `banco=itau` emite pela engine, que
-> tem o layout 341. Ver [roadmap-providers.md](roadmap-providers.md), Fase 0.
+> foram confirmados** — o catálogo exige login. Para emitir o 341 hoje,
+> `provider=off&banco=itau`: a engine tem o layout 341. `provider=on` vai sempre
+> ao banco, com o contrato provisório (até 12/2026 `ITAU_REGISTERED_READY`
+> desligada trocava o `on` pela engine calada; a variável não é lida mais). Ver
+> [roadmap-providers.md](roadmap-providers.md), Fase 0.
 >
 > **Chamada:** `provider=on&banco=itau` (`provider=itau` segue valendo como
 > apelido legado até a 4.0.0).
@@ -239,20 +241,20 @@ técnico antes da espera comercial.
 
 `gateway/app/providers/itau.py`, com testes em `gateway/tests/test_cobranca_itau.py`.
 A regra que guiou o que entrou: **só é real o que a documentação pública
-confirma** — o resto está isolado, marcado e sai por variável de ambiente.
+confirma** — o resto está isolado e marcado no código.
 
 | Peça | Estado |
 |---|---|
 | Auth (OAuth + mTLS, `sts.itau.com.br`) | **Real** — `OAuthMtlsClient`, sem código novo |
 | Credenciais `.crt` + `.key` (e PKCS12 como alternativa) | **Real** — mesmo caminho do Inter |
-| `registrar` / `consultar` / `alterar` / `baixar` | Estrutura pronta; **path e payload provisórios** (`ITAU_BASE_URL`, `ITAU_PATH_BOLETOS`) |
+| `registrar` / `consultar` / `alterar` / `baixar` | Estrutura pronta; **path e payload provisórios** (base em `core/ambiente.py`, path em `ITAU_PATH_BOLETOS`) |
 | Leitura da resposta | Tolerante a apelidos (`id_boleto`/`id`, `linha_digitavel`/`codigo_linha_digitavel`…) — quando o catálogo abrir, acrescenta-se ou remove-se um apelido |
 | `pdf()` | **Não implementado de propósito** — o banco não devolve PDF; quem renderiza é a engine, e sobrescrever mentiria no `GET /bancos` |
 | Mixins BACEN (Pix) | **Não herdados ainda** — há relato de divergências no Pix do Itaú; herdar declararia capacidade sem lastro |
 | `normalizar_webhook` | Ausente — formato não confirmado |
-| Gate | `ITAU_REGISTERED_READY`; **desligado**, `provider=itau` emite pela engine (o 341 está entre os 19) |
+| Caminho | Do chamador: `provider=on` vai ao banco (contrato provisório), `provider=off` emite pela engine (o 341 está entre os 19) |
 
-Os 23 testes afirmam **o nosso lado** — gate e fallback, dados do convênio
+Os 23 testes afirmam **o nosso lado** — caminho `on`/`off`, dados do convênio
 vindos do `account_config`, documento e CEP só com dígitos, dedução de
 CPF/CNPJ, header de correlação só quando informado, leitura tolerante,
 ausência de PDF, mapa de status e o que o catálogo declara. Nenhum deles afirma
@@ -262,9 +264,12 @@ Uma regra de segurança vale destacar, porque é decisão de produto: **status
 desconhecido vira `registrado`, nunca `liquidado`**. Errar para "ainda em
 aberto" é o erro barato; o contrário libera mercadoria de graça.
 
-O Itaú não tem sandbox conhecido: em homologação (sem `AMBIENTE=producao`) a
-chamada é **recusada com `422`**, em vez de ir para a produção — para homologar,
-defina `ITAU_BASE_URL` e `ITAU_AUTH_URL` com o sandbox que o banco fornecer.
+O Itaú não tem sandbox conhecido: credencial de homologação (ou sem `ambiente`)
+é **recusada com `422`**, em vez de ir para a produção. Produção só com
+credencial de `"ambiente": "producao"`. Até 12/2026 dava para apontar
+`ITAU_BASE_URL`/`ITAU_AUTH_URL` para um sandbox; agora o endereço sai só da
+tabela de `core/ambiente.py`, e um sandbox do Itaú entra lá quando o banco o
+fornecer.
 
 Quando o catálogo abrir, o trabalho é: confirmar a base de produção em
 `core/ambiente.py` e o path,

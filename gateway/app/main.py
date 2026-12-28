@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.core.vault import CredentialNotFound
-from app.core.ambiente import AmbienteSemSandbox
+from app.core.ambiente import AmbienteInvalido, AmbienteSemSandbox
 from app.registry import CaminhoInvalido
 from app.core.swagger_tema import VENDOR_SWAGGER, pagina_redoc, pagina_swagger
 from app.providers.c6 import ProcessamentoPendente
@@ -33,7 +33,7 @@ _DOC_REPO = "https://github.com/Maxwbh/cobranca-api/tree/main/docs/development"
 TAGS = [
     {"name": "bancos",
      "description": "Catálogo de bancos: caminhos (`on`/`off`) de cada um, capacidades reais (introspecção), "
-                    "o que **esta instalação** faz (`registrado_pronto`, `fallback_offline`) e o esquema de "
+                    "o endereço de cada ambiente (`enderecos`) e o esquema de "
                     "credenciais por banco. "
                     f"Catálogo completo de serviços por banco (incl. não implementados): [docs do repositório]({_DOC_REPO})."},
     {"name": "credenciais",
@@ -116,7 +116,7 @@ class Saude(BaseModel):
 
 app = FastAPI(
     title="Cobranca-API",
-    version="3.0.1",
+    version="3.1.0",
     docs_url=None,  # /docs customizado abaixo (tema visual da plataforma)
     # `contact` e `license_info` saem no cabeçalho do Swagger e no openapi.json —
     # é o "quem mantém isto" para quem chega pela demo sem passar pelo GitHub.
@@ -131,9 +131,13 @@ app = FastAPI(
         "Serviço único de cobrança **100% Python** — **4 bancos ON** "
         "(**C6** 336 · **Sicoob** 756 · **Inter** 077 · **Itaú** 341) **e 19 OFF** "
         "pela engine [pyCobrança](https://github.com/Maxwbh/pyCobranca) embutida.\n\n"
-        "O Itaú entra com o provider REST implementado e **desligado por padrão** "
-        "(`ITAU_REGISTERED_READY`): sem a flag, ele emite pela engine, que tem o "
-        "layout 341. `GET /bancos` diz o que **esta instalação** faz com cada um.\n\n"
+        "**Quem chama decide tudo:** o caminho no `provider` (`on`/`off`) e o "
+        "ambiente (`homologacao`/`producao`) na credencial — nenhuma variável do "
+        "serviço troca um nem outro. O Itaú `on` é um esqueleto com contrato ainda "
+        "não confirmado; o layout 341 pela engine é `provider=off`. `GET /bancos` "
+        "diz os caminhos e os endereços de cada banco; o passo a passo de cada "
+        "ambiente está em [Produção e homologação]"
+        "(https://maxwbh.github.io/cobranca-api/api/producao-e-homologacao.html).\n\n"
         "**Dois eixos, dois campos:** `provider` é o **caminho** — `on` (API do "
         "banco) ou `off` (engine pyCobrança) — e `banco` é a **instituição** "
         "(`c6`, `sicoob`, `itau`, `banco_brasil`…). Trocar de caminho é trocar "
@@ -141,10 +145,8 @@ app = FastAPI(
         "segue aceito como **apelido legado** e sai na 4.0.0.\n\n"
         "**Nem todo banco faz tudo** — e isso é dado, não parágrafo: `GET /bancos` "
         "devolve as capacidades por **introspecção das classes de provider**, então "
-        "não há como a lista envelhecer. Ele diz também o que **esta instalação** "
-        "faz com cada banco (`registrado_pronto`, `fallback_offline`, "
-        "`caminho_efetivo`) — capacidade do banco e caminho da instalação são "
-        "coisas diferentes. Pedir ao banco algo que ele não oferece "
+        "não há como a lista envelhecer. Ele diz também o endereço do banco em "
+        "cada ambiente (`enderecos`). Pedir ao banco algo que ele não oferece "
         "responde `422` dizendo **para onde ir**, nunca `500`.\n\n"
         "**Superfície offline (`/api/*`):** boleto/CNAB/OFX de **19 bancos** sem banco online, gerada "
         "**nativamente** pela pyCobrança no próprio processo (sem sidecar) e sem "
@@ -507,9 +509,11 @@ async def _caminho_invalido(request: Request, exc: CaminhoInvalido) -> JSONRespo
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
+@app.exception_handler(AmbienteInvalido)
 @app.exception_handler(AmbienteSemSandbox)
-async def _ambiente_sem_sandbox(request: Request, exc: AmbienteSemSandbox) -> JSONResponse:
-    """Banco sem endereço no ambiente desta instalação (o Itaú em homologação).
+async def _ambiente_sem_sandbox(request: Request, exc: ValueError) -> JSONResponse:
+    """Ambiente da credencial inválido, ou banco sem endereço nele (o Itaú em
+    homologação).
 
     Um handler só, como o do `CaminhoInvalido`: a recusa nasce na montagem do
     provider, e rota que não a tratasse responderia 500 — ou, antes desta

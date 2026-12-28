@@ -9,10 +9,10 @@
 -- Mandar client_secret VAZIO junto com access_token faz o provider tentar
 -- OAuth sem material e falhar — envie só os campos da via que você usa.
 --
--- ANTES DE RODAR: `GET /bancos` diz se ESTA instalacao tem o Sicoob ligado
--- (`registrado_pronto` / `caminho_efetivo`). Com `SICOOB_REGISTERED_READY`
--- desligado, o online e rebaixado para a engine e o boleto NAO passa pelo
--- banco — responde 201 como se tivesse passado.
+-- O ambiente vai na credencial: "ambiente":"homologacao" (o padrao, sandbox)
+-- ou "producao". Nenhuma variavel do servidor decide isso, e `p_provider =>
+-- 'on'` vai sempre ao banco. Ate 12/2026 `SICOOB_REGISTERED_READY` desligada
+-- trocava o online pela engine calada; nao existe mais.
 --------------------------------------------------------------------------------
 SET SERVEROUTPUT ON SIZE UNLIMITED
 
@@ -29,11 +29,13 @@ BEGIN
   ------------------------------------------------------------------------
   -- via (a) SANDBOX: token estático, dispensa OAuth/mTLS
   l_creds := TO_CLOB('{'
+    || '"ambiente":"homologacao",'
     || '"client_id":"'    || '&sicoob_client_id'    || '",'
     || '"access_token":"' || '&sicoob_access_token' || '"}');
 
   -- via (b) PRODUÇÃO: OAuth + mTLS — descomente e comente a via (a)
   -- l_creds := TO_CLOB('{'
+  --   || '"ambiente":"producao",'
   --   || '"client_id":"'     || '&sicoob_client_id'     || '",'
   --   || '"client_secret":"' || '&sicoob_client_secret' || '",'
   --   || '"pfx_base64":"'    || '&sicoob_pfx_base64'    || '",'

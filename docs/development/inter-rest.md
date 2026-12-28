@@ -6,9 +6,9 @@
 > [`evidencia-sandbox-inter.json`](../homologacao/evidencia-sandbox-inter.json).
 >
 > **Chamada:** `provider=on&banco=inter` (`provider=inter` segue valendo como
-> apelido legado até a 4.0.0). O Inter é o único sem caminho `off`: a engine não
-> tem o layout 077, e `provider=off&banco=inter` responde `422` em vez de emitir
-> no banco errado.
+> apelido legado até a 4.0.0). O caminho `off` também existe desde a pyCobrança
+> 1.1.1, que implementou o layout 077: `provider=off&banco=inter` emite pela
+> engine, no layout do próprio Inter.
 
 O contrato abaixo não é suposição: foi extraído do **SDK oficial do banco**,
 [`inter-co/pj-sdk-java`](https://github.com/inter-co/pj-sdk-java) (`Constants.java`,
@@ -28,8 +28,8 @@ publica como uso correto.
 
 | | Base |
 |---|---|
-| **Produção** | `https://cdpj.partners.bancointer.com.br` — só com `AMBIENTE=producao` |
-| **Sandbox** | `https://cdpj-sandbox.partners.uatinter.co` — o padrão |
+| **Produção** | `https://cdpj.partners.bancointer.com.br` — só com credencial de `"ambiente": "producao"` |
+| **Sandbox** | `https://cdpj-sandbox.partners.uatinter.co` — o padrão (credencial sem `ambiente`, ou `homologacao`) |
 
 **Há sandbox** — o que muda o plano: dá para fazer o mesmo roteiro de
 homologação contra a API que fizemos no C6, antes de qualquer conta de produção.

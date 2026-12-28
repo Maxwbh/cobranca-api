@@ -15,7 +15,7 @@ from app.schemas import (Banco, Provider, ServicoWebhook, WebhookBancoIn,
 router = APIRouter(prefix="/config/webhook-banco", tags=["config"])
 
 _CREDS_HEADER = Header(default=None, alias="X-Bank-Credentials",
-                       description="Credenciais do banco (JSON base64) — só memória.")
+                       description="Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.")
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
 _ALT_BANCO = ("cadastro de webhook no banco existe em quem oferece a API — hoje C6 e Inter; "

@@ -57,15 +57,18 @@ if FALTANDO:
     sys.exit(f"faltam credenciais no ambiente: {', '.join(FALTANDO)}")
 
 TENANT = os.environ.get("HML_TENANT", "homologacao")
-BASE_SANDBOX = os.environ.get("SICOOB_SANDBOX_BASE_URL",
-                              "https://sandbox.sicoob.com.br/sicoob/sandbox")
+# Só para o relatório: o endereço que a API usa sai de `core/ambiente.py` pelo
+# `ambiente` da credencial. Até 12/2026 este roteiro apontava `SICOOB_BASE_URL`
+# para o sandbox e ligava `SICOOB_REGISTERED_READY` no serviço; agora a
+# credencial diz `ambiente=homologacao` e `provider=on` vai sempre ao banco.
+BASE_SANDBOX = "https://sandbox.sicoob.com.br/sicoob/sandbox"
 
-# O provider resolve a base no import do módulo; e o gateway lê credenciais do
-# cofre por (tenant, provider). Ambos precisam estar postos ANTES de importar a app.
-os.environ["SICOOB_BASE_URL"] = BASE_SANDBOX
+# O gateway lê credenciais do cofre por (tenant, banco): postas ANTES de importar
+# a app. `ambiente=homologacao` é o padrão sem ele; gravado aqui, o roteiro de
+# sandbox não depende do padrão.
 os.environ[f"VAULT__{TENANT}__sicoob__client_id"] = os.environ["SICOOB_SANDBOX_CLIENT_ID"]
 os.environ[f"VAULT__{TENANT}__sicoob__access_token"] = os.environ["SICOOB_SANDBOX_TOKEN"]
-os.environ["SICOOB_REGISTERED_READY"] = "true"
+os.environ.setdefault(f"VAULT__{TENANT}__sicoob__ambiente", "homologacao")
 
 CHAVE_PIX = os.environ.get("SICOOB_SANDBOX_CHAVE_PIX", "sandbox@sicoob.com.br")
 NUMERO_CLIENTE = int(os.environ.get("SICOOB_SANDBOX_NUMERO_CLIENTE", "25546454"))

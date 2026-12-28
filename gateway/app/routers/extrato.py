@@ -29,7 +29,7 @@ from app.schemas import Banco, Provider
 router = APIRouter(prefix="/extrato", tags=["extrato"])
 
 _CREDS_HEADER = Header(default=None, alias="X-Bank-Credentials",
-                       description="Credenciais do banco (JSON base64) — só memória.")
+                       description="Credenciais do banco (JSON base64) — só memória. Produção: `\"ambiente\": \"producao\"` dentro do JSON; sem ele, homologação.")
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
 _ALTERNATIVA = ("extrato existe no banco que oferece a API de conta — hoje C6, Sicoob e "
