@@ -16,6 +16,9 @@ from app.schemas import Status
 
 @pytest.fixture
 def itau_env(monkeypatch):
+    # O contrato simulado aqui é o da PRODUÇÃO do Itaú, que não tem sandbox
+    # conhecido: em homologação a chamada é recusada antes de sair.
+    monkeypatch.setenv("AMBIENTE", "producao")
     monkeypatch.setenv("VAULT__empresa1__itau__client_id", "cid")
     monkeypatch.setenv("VAULT__empresa1__itau__client_secret", "sec")
     monkeypatch.setenv("ITAU_REGISTERED_READY", "true")

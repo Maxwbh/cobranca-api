@@ -30,6 +30,23 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "ambiente": {
+                      "properties": {
+                        "nome": {
+                          "type": "string",
+                          "enum": [
+                            "homologacao",
+                            "producao"
+                          ]
+                        },
+                        "variavel": {
+                          "type": "string",
+                          "example": "AMBIENTE"
+                        }
+                      },
+                      "type": "object",
+                      "description": "Producción u homologación — lo decide la instalación (`AMBIENTE=producao`), nunca quien llama. Sin la variable, homologación: los bancos se llaman en el sandbox."
+                    },
                     "caminhos": {
                       "type": "object",
                       "description": "Qué significan `on` y `off`, y el alias heredado."
@@ -94,6 +111,12 @@
                             "type": "string",
                             "description": "Slug de la engine usado cuando el `on` se degrada.",
                             "example": "banco_c6",
+                            "nullable": true
+                          },
+                          "base_url": {
+                            "type": "string",
+                            "description": "Dirección del banco que ESTA instalación usa, en su ambiente (ver `ambiente` arriba). `null` cuando el banco no tiene camino ON o no tiene dirección en este ambiente — Itaú en homologación se rechaza, no se desvía a producción.",
+                            "example": "https://sandbox.sicoob.com.br/sicoob/sandbox",
                             "nullable": true
                           },
                           "flag": {
@@ -162,6 +185,7 @@
                   "additionalProperties": true,
                   "type": "object",
                   "required": [
+                    "ambiente",
                     "caminhos",
                     "autenticacao_api",
                     "bancos"

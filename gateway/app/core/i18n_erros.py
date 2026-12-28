@@ -59,6 +59,8 @@ RECURSOS_ES: dict[str, str] = {
 }
 
 ALTERNATIVAS_ES: dict[str, str] = {
+    "Pix existe nos bancos com o dialeto BACEN — hoje C6, Inter e Sicoob":
+        "Pix existe en los bancos con el dialecto BACEN — hoy C6, Inter y Sicoob",
     "Bolepix é exclusivo do C6 (/v2/bank_slips) — use `banco=c6`. Boleto sem o QR Pix é "
     "`/cobranca`, que existe em todos":
         "Bolepix es exclusivo de C6 (/v2/bank_slips) — use `banco=c6`. El boleto sin el QR Pix "

@@ -12,7 +12,8 @@ from app.providers.c6 import C6Provider
 from app.providers.inter import InterProvider
 from app.providers.itau import ItauProvider
 from app.providers.sicoob import SicoobProvider
-from app.registry import _REST_POR_BANCO, _SLUG_ENGINE, registered_ready
+from app.core import ambiente
+from app.registry import _REST_POR_BANCO, _SLUG_ENGINE, base_do_banco, registered_ready
 from app.routers._capacidades import disponivel, implementa, nao_confirmadas
 from app.schemas import Banco
 
@@ -166,6 +167,10 @@ def _caminho_do_banco(banco: Banco) -> dict:
         # `_caminho_do_banco` porque vale para todos, e pendurar na entrada de um
         # banco só foi o que fez o campo faltar nos outros três.
         "capacidades_nao_confirmadas": nao_confirmadas(banco.value),
+        # Para onde ESTA instalação manda as chamadas do banco, no ambiente dela.
+        # `null`: o banco não tem caminho ON, ou não tem endereço neste ambiente
+        # (o Itaú em homologação) — e aí a chamada é recusada, não desviada.
+        "base_url": base_do_banco(banco.value),
     }
 
 
@@ -199,6 +204,12 @@ _SCHEMA_BANCO = {
         "fallback_offline": {"type": "string", "nullable": True,
                              "description": "Slug da engine usado quando o `on` é rebaixado.",
                              "example": "banco_c6"},
+        "base_url": {"type": "string", "nullable": True,
+                     "description": "Endereço do banco que ESTA instalação usa, no ambiente dela "
+                                    "(ver `ambiente` no topo). `null` quando o banco não tem "
+                                    "caminho ON ou não tem endereço neste ambiente — o Itaú em "
+                                    "homologação é recusado, não desviado para a produção.",
+                     "example": "https://sandbox.sicoob.com.br/sicoob/sandbox"},
         "flag": {"type": "string", "description": "Variável de ambiente que liga o caminho `on`.",
                  "example": "C6_REGISTERED_READY"},
         "capacidades": {"type": "array", "items": {"type": "string"},
@@ -232,11 +243,17 @@ _SCHEMA_BANCO = {
 _SCHEMA_CATALOGO = {
     "type": "object",
     "properties": {
+        "ambiente": {"type": "object",
+                     "description": "Produção ou homologação — decidido pela instalação "
+                                    "(`AMBIENTE=producao`), nunca por quem chama. Sem a variável, "
+                                    "homologação: os bancos são chamados no sandbox.",
+                     "properties": {"nome": {"type": "string", "enum": ["homologacao", "producao"]},
+                                    "variavel": {"type": "string", "example": "AMBIENTE"}}},
         "caminhos": {"type": "object", "description": "O que `on` e `off` significam, e o apelido legado."},
         "autenticacao_api": {"type": "object", "description": "Como autenticar — igual para todos os bancos."},
         "bancos": {"type": "array", "items": _SCHEMA_BANCO},
     },
-    "required": ["caminhos", "autenticacao_api", "bancos"],
+    "required": ["ambiente", "caminhos", "autenticacao_api", "bancos"],
 }
 
 
@@ -254,6 +271,7 @@ def listar() -> dict:
     Os campos que decidem integração estão descritos no schema da resposta.
     """
     return {
+        "ambiente": {"nome": ambiente.ambiente(), "variavel": "AMBIENTE"},
         "caminhos": _CAMINHOS,
         "autenticacao_api": _MECANISMO_API,
         "bancos": [

@@ -144,6 +144,7 @@ def test_on_sem_flag_rebaixa_para_a_engine(client, monkeypatch):
 
 
 def test_on_com_flag_chama_o_banco(client, monkeypatch):
+    monkeypatch.setenv("AMBIENTE", "producao")  # o Itaú não tem sandbox conhecido
     monkeypatch.setenv("ITAU_REGISTERED_READY", "true")
     monkeypatch.setenv("VAULT__empresa1__itau__client_id", "cid")
     monkeypatch.setenv("VAULT__empresa1__itau__client_secret", "sec")

@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 
 from app.core.vault import Vault, get_vault
+from app.routers._capacidades import exige_capacidade_antes_da_credencial
 from app.registry import build_rest_provider, credentials_from_header
 from app.routers._credentials import resolve_request_credentials
 from app.routers._params import BANCO as _BANCO, PROVIDER_ON as _PROVIDER_ON, FIM as _FIM, INICIO as _INICIO, TENANT as _TENANT
@@ -37,8 +38,18 @@ _CREDS_HEADER = Header(
 _AUTH_HEADER = Header(default=None, description="Bearer bapi_... (token do /credenciais)")
 
 
+#: Pix (cob/cobv, recebidos, devolução, lote) é o dialeto BACEN — quem não o
+#: implementa (o Itaú) respondia 500, de um `NotImplementedError` cru.
+_ALTERNATIVA = "Pix existe nos bancos com o dialeto BACEN — hoje C6, Inter e Sicoob"
+
+
 def _provider(tenant_id: str, provider: Provider, account_config: dict, vault: Vault,
-              credentials: dict | None = None, banco: Banco | None = None):
+              credentials: dict | None = None, banco: Banco | None = None,
+              *, metodo: str):
+    # Capacidade antes da credencial: banco sem Pix é 422 dizendo para onde ir,
+    # não 424 mandando buscar uma credencial que não resolveria nada.
+    exige_capacidade_antes_da_credencial(provider, banco, account_config, metodo,
+                                         recurso="Pix", alternativa=_ALTERNATIVA)
     try:
         return build_rest_provider(
             provider=provider, banco=banco, tenant_id=tenant_id,
@@ -62,7 +73,7 @@ def criar(
         tenant_id=body.tenant_id, provider=body.provider, banco=body.banco,
     )
     p = _provider(body.tenant_id, body.provider, body.account_config, vault, creds,
-                  banco=body.banco)
+                  banco=body.banco, metodo="criar_pix")
     try:
         out = p.criar_pix(body.pix)
     except ValueError as e:  # chave/txid/devedor ausentes → erro do chamador
@@ -116,7 +127,7 @@ def listar(
 ) -> dict:
     """Lista cobranças do período (RFC3339). `vencimento=true` lista cobv."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="listar_pix")
     return p.listar_pix(inicio=inicio, fim=fim, vencimento=vencimento)
 
 
@@ -130,7 +141,7 @@ def listar_recebidos(
 ) -> dict:
     """Pix RECEBIDOS (money-in) no período — conciliação Pix (P_05 BACEN)."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="listar_pix_recebidos")
     return p.listar_pix_recebidos(inicio=inicio, fim=fim)
 
 
@@ -144,7 +155,7 @@ def consultar_recebido(
 ) -> dict:
     """Detalhe de um Pix RECEBIDO pelo e2eid (conciliação money-in)."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="consultar_pix_recebido")
     return p.consultar_pix_recebido(e2eid)
 
 
@@ -160,7 +171,7 @@ def devolver(
     if not body.get("valor"):
         raise HTTPException(status_code=422, detail="corpo deve conter valor")
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="devolver_pix")
     return p.devolver_pix(e2eid, devolucao_id, str(body["valor"]))
 
 
@@ -175,7 +186,7 @@ def consultar_devolucao(
 ) -> dict:
     """Consulta uma devolução de Pix recebido."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="consultar_devolucao")
     return p.consultar_devolucao(e2eid, devolucao_id)
 
 
@@ -189,7 +200,7 @@ def listar_lotes(
 ) -> dict:
     """Lista lotes de cobv do período (RFC3339)."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="listar_lotes_cobv")
     return p.listar_lotes_cobv(inicio=inicio, fim=fim)
 
 
@@ -212,7 +223,7 @@ def criar_lote(
         tenant_id=body.tenant_id, provider=body.provider, banco=body.banco,
     )
     p = _provider(body.tenant_id, body.provider, body.account_config, vault, creds,
-                  banco=body.banco)
+                  banco=body.banco, metodo="criar_lote_cobv")
     out = p.criar_lote_cobv(lote_id, body.descricao, _cobsv(body))
     response.headers["Location"] = _location(
         f"/pix/lote/{lote_id}", body.tenant_id, body.provider, body.banco)
@@ -262,7 +273,7 @@ def revisar_lote(
         tenant_id=body.tenant_id, provider=body.provider, banco=body.banco,
     )
     p = _provider(body.tenant_id, body.provider, body.account_config, vault, creds,
-                  banco=body.banco)
+                  banco=body.banco, metodo="revisar_lote_cobv")
     return p.revisar_lote_cobv(lote_id, _cobsv(body))
 
 
@@ -276,7 +287,7 @@ def consultar_lote(
 ) -> dict:
     """Consulta um lote de cobv pelo id."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="consultar_lote_cobv")
     return p.consultar_lote_cobv(lote_id)
 
 
@@ -290,7 +301,7 @@ def consultar(
 ) -> PixCobrancaOut:
     """`vencimento=true` consulta cobv (/cobv/{txid}); default cob."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="consultar_pix")
     return p.consultar_pix(txid, vencimento=vencimento)
 
 
@@ -305,5 +316,5 @@ def revisar(
 ) -> PixCobrancaOut:
     """Revisa a cobrança (PATCH BACEN): valor, solicitacaoPagador, calendario..."""
     p = _provider(tenant_id, provider, {}, vault,
-                  _creds(credentials, authorization, tenant_id, provider), banco=banco)
+                  _creds(credentials, authorization, tenant_id, provider), banco=banco, metodo="revisar_pix")
     return p.revisar_pix(txid, campos, vencimento=vencimento)

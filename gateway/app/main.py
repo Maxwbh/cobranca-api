@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.core.vault import CredentialNotFound
+from app.core.ambiente import AmbienteSemSandbox
 from app.registry import CaminhoInvalido
 from app.core.swagger_tema import VENDOR_SWAGGER, pagina_redoc, pagina_swagger
 from app.providers.c6 import ProcessamentoPendente
@@ -499,6 +500,16 @@ async def _caminho_invalido(request: Request, exc: CaminhoInvalido) -> JSONRespo
     espalhá-la garantiria que uma rota nova nascesse sem ela — que é como o erro
     vira 500 em produção.
     """
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(AmbienteSemSandbox)
+async def _ambiente_sem_sandbox(request: Request, exc: AmbienteSemSandbox) -> JSONResponse:
+    """Banco sem endereço no ambiente desta instalação (o Itaú em homologação).
+
+    Um handler só, como o do `CaminhoInvalido`: a recusa nasce na montagem do
+    provider, e rota que não a tratasse responderia 500 — ou, antes desta
+    regra, iria calada para a produção do banco."""
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 

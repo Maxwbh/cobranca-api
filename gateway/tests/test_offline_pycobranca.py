@@ -1223,6 +1223,7 @@ def test_a_versao_da_engine_na_spec_e_a_instalada():
 # ela mentir, mente tudo que aponta para ela.
 def test_caminho_efetivo_e_o_que_a_cobranca_faz_de_verdade(client, monkeypatch):
     """A promessa central do catálogo, medida nos dois estados da flag."""
+    monkeypatch.setenv("AMBIENTE", "producao")  # o Itaú não tem sandbox conhecido
     conta = {"agencia": "1234", "conta_corrente": "12345", "carteira": "109",
              "convenio": "12345", "cedente": "E", "documento_cedente": "11222333000181",
              "nosso_numero": "123"}
