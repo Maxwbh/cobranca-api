@@ -17,6 +17,7 @@ Este guia ajuda a resolver problemas comuns ao usar a API.
 - [Erros Comuns — Remessa CNAB](#erros-comuns--remessa-cnab)
 - [Erros Comuns — Retorno CNAB](#erros-comuns--retorno-cnab)
 - [Erros Comuns — OFX](#erros-comuns--ofx)
+- [Erros Comuns — Banco online: produção ou homologação](#erros-comuns--banco-online-produção-ou-homologação)
 - [Checklist de Debug](#checklist-de-debug)
 
 ## Logging
@@ -406,6 +407,27 @@ O service tenta automaticamente:
 3. ASCII-8BIT com replace (fallback)
 
 Se ainda assim houver problemas, reporte um issue com arquivo de exemplo.
+
+## Erros Comuns — Banco online: produção ou homologação
+
+Quem decide é a instalação, em `AMBIENTE`: `producao` chama a produção dos
+bancos; sem a variável, o sandbox. Comece sempre por `GET /bancos`, que diz o
+`ambiente` e a `base_url` de cada banco.
+
+### 1. `422` "não tem sandbox conhecido" (Itaú)
+
+A instalação está em homologação, e o Itaú não tem sandbox conhecido. A chamada
+é recusada para não ir à produção calada. Para homologar, defina `ITAU_BASE_URL`
+e `ITAU_AUTH_URL` com o sandbox que o banco fornecer; para produção,
+`AMBIENTE=producao`.
+
+### 2. Credencial de produção recusada (`403` mTLS, "credencial inválida")
+
+Quase sempre é certificado de produção contra a base do sandbox — o padrão
+quando `AMBIENTE` não está definido. Confira `GET /bancos`: se `ambiente.nome`
+for `homologacao` numa instalação que devia ser de produção, falta
+`AMBIENTE=producao` no serviço. O `client_id` e o `secret` provavelmente estão
+certos.
 
 ## Checklist de Debug
 

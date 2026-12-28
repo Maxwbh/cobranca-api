@@ -262,5 +262,10 @@ Uma regra de segurança vale destacar, porque é decisão de produto: **status
 desconhecido vira `registrado`, nunca `liquidado`**. Errar para "ainda em
 aberto" é o erro barato; o contrário libera mercadoria de graça.
 
-Quando o catálogo abrir, o trabalho é: confirmar `ITAU_BASE_URL` e o path,
+O Itaú não tem sandbox conhecido: em homologação (sem `AMBIENTE=producao`) a
+chamada é **recusada com `422`**, em vez de ir para a produção — para homologar,
+defina `ITAU_BASE_URL` e `ITAU_AUTH_URL` com o sandbox que o banco fornecer.
+
+Quando o catálogo abrir, o trabalho é: confirmar a base de produção em
+`core/ambiente.py` e o path,
 ajustar `_payload_emissao` (uma função) e a tabela de `_map_status`.
