@@ -16,6 +16,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [3.1.0] - 2026-12-28
+
+> **Antes de atualizar a instalação:** defina `AMBIENTE=producao` no serviço de produção (sem ela, os bancos são chamados no sandbox) e inscreva cada consumidor em `PUT /config/webhook-eventos` (sem inscrição, os eventos não saem). As duas mudanças estão marcadas com ⚠️ abaixo.
+
 ### Removido
 - **⚠️ Destino de eventos por variável de ambiente.** `EVENT_WEBHOOK_URL`/`EVENT_WEBHOOK_SECRET` e `SUB__<tenant>__URL`/`SECRET` deixam de valer: a API não guarda mais o destino de consumidor nenhum na própria configuração. O destino global recebia os eventos de qualquer tenant sem destino próprio, inclusive os de outro consumidor. **Antes de atualizar**, cada consumidor se inscreve em `PUT /config/webhook-eventos` (abaixo) e passa a validar o HMAC com o `secret` devolvido; depois, as variáveis saem do serviço.
 
