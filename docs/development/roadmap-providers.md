@@ -62,6 +62,17 @@ Sicoob (`SIC-S11`/`SIC-S12`), no Itaú (instrução) e na Caixa. São régua de
 recebimento, não pagamento — é a maior superfície de cobrança que existe nos
 bancos integrados e não existe aqui.
 
+## Novidades regulatórias (2027)
+
+A [cobrança híbrida](novidades-regulatorias-2027.md#cobrança-híbrida--res-bcb-587)
+da Res. BCB 587 vigora em **1º/02/2027** e atinge três providers já
+integrados — o Bolepix do C6 e os boletos híbridos do Inter e do Sicoob. Só
+vale com **cobv**, é facultativa para o banco, e o Pix pago depois do boleto é
+devolvido em 24 h. Passa à frente da Fila de providers novos: o que cada banco
+devolve precisa ser medido antes da data. Split payment, duplicata
+escritural, Pix Automático e MED 2.0 estão na
+[mesma página](novidades-regulatorias-2027.md).
+
 ## Fases
 
 ### ✅ Fase 0 — Implementado
