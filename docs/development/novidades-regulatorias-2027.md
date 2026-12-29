@@ -1,0 +1,153 @@
+---
+title: Novidades regulatórias 2027 — o que muda para a API
+description: Cobrança híbrida (Res. BCB 587), split payment do IBS/CBS, duplicata escritural, Pix Automático e MED 2.0, com o impacto em cada banco integrado.
+---
+
+# Novidades regulatórias 2027 — o que muda para a API
+
+Levantamento de 29/12/2026. O que vem do **texto oficial** está citado entre
+aspas, com o artigo. O que vem de imprensa ou de consultoria está marcado como
+tal, porque as datas divergem entre as fontes. Nada aqui está implementado:
+cada item termina no que **falta medir** antes de virar código.
+
+| Tema | Vigência | Bancos integrados atingidos | Prioridade |
+|---|---|---|---|
+| [Cobrança híbrida](#cobrança-híbrida--res-bcb-587) | **1º/02/2027** | C6 (Bolepix), Inter, Sicoob | **alta** — data marcada |
+| [Pix Automático](#pix-automático) | 1º/07/2027 | C6, Inter, Sicoob | média |
+| [Split payment IBS/CBS](#split-payment-do-ibscbs) | 2º semestre de 2027 | todos (Pix, boleto) | acompanhar |
+| [Duplicata escritural](#duplicata-escritural) | jun/2027 → jun/2028 | indireto | acompanhar |
+| [MED 2.0](#med-20) | em vigor desde 02/2026 | C6, Inter, Sicoob | baixa |
+
+## Cobrança híbrida — Res. BCB 587
+
+A [Resolução BCB nº 587, de 18/09/2026](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&numero=587),
+cria no Regulamento do Pix o art. 11-AA: boleto e QR Pix no mesmo documento,
+que até aqui os bancos faziam sem regra. Vigora em **1º de fevereiro de 2027**
+(art. 5º, I).
+
+O que o texto diz:
+
+- **Só com cobv.** "A cobrança híbrida aplica-se exclusivamente ao Pix Cobrança
+  com vencimento" (§ 2º). Um QR de cobrança imediata (`cob`) ou de chave
+  estática não é cobrança híbrida.
+- **Quais boletos.** O comum e o dinâmico, este "desde que não esteja vinculado
+  a ativo financeiro objeto de escrituração, de registro ou de depósito
+  centralizado" (§ 3º) — ou seja, boleto de duplicata registrada fica fora.
+- **Facultativa para o banco.** "A oferta da cobrança híbrida é facultativa
+  para o participante prestador de serviços de pagamento do usuário recebedor"
+  (§ 4º). Nenhum dos três bancos é obrigado a manter o híbrido.
+- **Mesmo banco nos dois.** O PSP do Pix "deve ser a mesma instituição emissora
+  do boleto" (§ 5º).
+- **Pagou pelo boleto.** O banco "deve providenciar o cancelamento do Pix
+  Cobrança correspondente" (§ 7º), e um Pix que chegue depois é rejeitado
+  quando "a cobrança híbrida já tiver sido paga por meio do arranjo de
+  pagamento do boleto" (art. 39, V).
+- **Pagou duas vezes.** Se o Pix liquidou com o boleto já pago, o banco "deve
+  devolver a totalidade dos recursos ao usuário pagador, usando recursos
+  próprios, em até vinte e quatro horas após a liquidação do Pix Cobrança"
+  (art. 41-A, § 3º).
+- **Duplicata vinculada depois.** Se o Pix liquidou com o boleto dinâmico já
+  vinculado a ativo financeiro, o banco garante os recursos ao beneficiário do
+  boleto, com recursos próprios (§ 8º).
+
+### O que muda nesta API
+
+Hoje a resposta diz `liquidado`, sem dizer **por qual meio**, e o contrato
+normalizado não tem evento para o Pix cancelado nem para a devolução de
+duplicidade. A partir de fevereiro os três bancos podem devolver as três
+situações abaixo, e o consumidor precisa distinguir:
+
+| Situação | Hoje | Proposta |
+|---|---|---|
+| Liquidado pelo boleto | `status: liquidado` | `liquidado_via: "boleto"` |
+| Liquidado pelo Pix | `status: liquidado` | `liquidado_via: "pix"` |
+| Pix cancelado porque o boleto foi pago | não normalizado | evento `cobranca.pix_cancelado` |
+| Pix duplicado devolvido em 24 h | não normalizado | evento `cobranca.pix_devolvido`, com o `e2eid` |
+
+O dinheiro não passa pela API (régua de escopo do
+[roadmap](roadmap-providers.md)): ela só **traduz** o que o banco informa.
+Cancelamento e devolução são do banco.
+
+### O que falta medir, banco por banco
+
+| Banco | Rota do híbrido | Hoje no código | A conferir |
+|---|---|---|---|
+| C6 | `POST /v2/bank_slips` (Bolepix) | EMV devolvido pelo banco, QR dinâmico vinculado ao título (`c6.py`, `_bolepix_out`) | o QR é uma **cobv**? O C6 mantém o Bolepix depois de 1º/02? Como informa o meio de liquidação e a devolução? |
+| Inter | `/cobranca/v3/cobrancas` | `pixCopiaECola` na emissão | o QR é uma **cobv**? Que `situacao` e que webhook marcam pago pelo Pix × pelo boleto? |
+| Sicoob | `/cobranca-bancaria/v3` | `pixCopiaECola`/`qrCode` quando a conta tem chave Pix | idem; e se o boleto v3 passa a exigir cobv |
+
+Sem essa medição, o campo `liquidado_via` seria palpite. O primeiro passo é ler
+o contrato de cada banco (ou o que o sandbox devolve) e registrar aqui.
+
+## Split payment do IBS/CBS
+
+A Lei Complementar 214/2025 prevê separar o IBS e a CBS **na liquidação** do
+pagamento. Segundo a imprensa e as consultorias (não há norma de arranjo
+publicada):
+
+- testes em 2026, sem recolhimento real
+  ([Contábeis](https://www.contabeis.com.br/noticias/78421/split-payment-tera-testes-em-2026-mas-implantacao-sera-gradual/));
+- início no **2º semestre de 2027**, opcional e só entre empresas, em Pix,
+  boleto, TED e TEF
+  ([Brasil 61](https://brasil61.com/n/reforma-tributaria-split-payment-sera-testado-em-operacoes-entre-empresas-em-2027-bras2617158.amp),
+  [Machado Meyer](https://www.machadomeyer.com.br/pt/inteligencia-juridica/publicacoes-ij/tributario-ij/split-payment-o-que-as-empresas-devem-fazer-agora-para-se-preparar-para-o-novo-modelo-de-arrecadacao-do-ibs-e-da-cbs));
+- no boleto, na cobv e no Pix Automático, os dados vêm de quem vende
+  ([Finsiders](https://finsidersbrasil.com.br/regulamentacao/split-payment-2027-regulamento-cbs-ibs-reforma-tributaria/)).
+
+**Para esta API:** a régua de escopo vale — a API não calcula imposto. Se os
+bancos passarem a exigir dados fiscais na emissão, a API **repassa** os campos.
+Nenhum banco integrado publicou esses campos ainda. **Ação:** acompanhar os
+portais do C6, do Inter e do Sicoob; nada a implementar antes disso.
+
+## Duplicata escritural
+
+Obrigatória por porte, segundo cronograma atribuído ao BC: grandes empresas em
+jun/2027, médias em dez/2027, pequenas em jun/2028
+([InfoMoney](https://www.infomoney.com.br/?p=3408072),
+[Times Brasil](https://timesbrasil.com.br/empresas-e-negocios/duplicata-escritural-empresas-aceleram-adaptacao-ao-sistema/)).
+Registradoras autorizadas: B3, CERC e Núcleo
+([DGABC](https://www.dgabc.com.br/noticia/4332379/cronograma-do-bc-para-duplicatas-escriturais-preve-implementacao-escalonada-ate-junho-de-2028)).
+
+**Para esta API:** o registro é feito na registradora, não na API do banco —
+fora de escopo. O ponto de contato é a cobrança híbrida: boleto vinculado a duplicata
+registrada não pode ser híbrido (art. 11-AA, § 3º, II).
+
+## Pix Automático
+
+A mesma Res. BCB 587, em **1º/07/2027** (art. 5º, II):
+
+- Pix Automático passa a valer a partir de **conta-salário**, e é a única
+  forma de Pix que sai dela (art. 3º);
+- as jornadas de autorização do art. 11-S passam a valer para todos os
+  pagadores, com exceção de duas na conta-salário;
+- os bancos devem agir contra recebedores que enviem "solicitações excessivas
+  de autorização" — segundo
+  [Cescon Barrieu](https://cesconbarrieu.com.br/resolucao-bcb-no-587-2026-novas-obrigacoes-e-impactos-para-participantes-do-pix/),
+  sem data no resumo.
+
+Antes disso, em **1º/02/2027** (art. 5º, I): o Pix Automático é rejeitado
+quando a ordem diverge dos parâmetros da cobrança que a originou (art. 39, IV).
+
+**Para esta API:** recusas novas podem chegar nas rotas de
+[Pix Automático](pix-automatico.md). **Ação:** quando aparecerem, mapear o
+código de cada banco no erro normalizado.
+
+## MED 2.0
+
+Em vigor desde 02/02/2026
+([InfoMoney](https://www.infomoney.com.br/minhas-financas/med-2-0-passa-a-ser-obrigatorio-em-todas-as-plataformas-que-oferecem-pix/)):
+a vítima de fraude pede a devolução pelo app, e o rastreamento segue o
+dinheiro por várias contas. Para o recebedor, isso chega como **devolução**
+de um Pix recebido.
+
+**Para esta API:** a devolução já é consultável em
+`GET /pix/recebidos/{e2eid}/devolucao/{id}`. **Ação:** conferir se o webhook
+`pix.recebido` de cada banco distingue a devolução por MED da devolução pedida
+pelo próprio recebedor.
+
+## O que não foi encontrado
+
+- Mudança da Febraban no boleto em 2026 — os resultados eram da Nova
+  Plataforma de Cobrança (2016–2018).
+- Novidades nas APIs do C6, do Inter e do Sicoob.
+- Data confirmada do Pix Parcelado.
