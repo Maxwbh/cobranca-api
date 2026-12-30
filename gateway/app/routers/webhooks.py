@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+import json
 import os
 from enum import Enum
 from typing import Any
@@ -149,13 +150,38 @@ def _consulta_para(banco: str, tenant_id: str, event: WebhookEvent):
     return fn if callable(fn) else None
 
 
-async def _handle(banco: str, request: Request, tenant_id: str | None) -> WebhookEvent:
+#: Bancos cujo callback chega como LISTA de notificações. O Inter declara na
+#: spec da API Cobrança (Boleto com Pix) o corpo do callback como array de
+#: `CallbackCobranca` — e a rota recusava todo array com 422, então nenhuma
+#: liquidação do Inter chegava (o banco tenta mais 4 vezes e desiste).
+_CORPO_EM_LISTA = {"inter"}
+
+
+async def _handle(banco: str, request: Request,
+                  tenant_id: str | None) -> WebhookEvent | list[WebhookEvent]:
     _check_token(banco, request)
     bruto = await request.body()
     try:
         body = await request.json()
     except ValueError as e:
         raise HTTPException(status_code=422, detail="corpo do webhook não é JSON") from e
+    if isinstance(body, list) and banco in _CORPO_EM_LISTA:
+        if not body:
+            raise HTTPException(status_code=422, detail="corpo do webhook vazio")
+        if not all(isinstance(item, dict) and item for item in body):
+            raise HTTPException(
+                status_code=422,
+                detail="cada item do webhook deve ser um objeto JSON não vazio")
+        # Cada item é uma notificação: dedup, confirmação e entrega são por item.
+        # A identidade do item é o JSON canônico dele — a reentrega do mesmo
+        # array casa item a item, e um item que falhar libera só a marca dele:
+        # na reentrega, os que já saíram voltam como `duplicado`.
+        headers = dict(request.headers)
+        return [
+            _processar(banco, tenant_id, headers, item,
+                       json.dumps(item, sort_keys=True, ensure_ascii=False).encode())
+            for item in body
+        ]
     # JSON VÁLIDO de forma errada (`"texto"`, `[1,2,3]`) estourava dentro do
     # normalizador: 500 não-JSON, e o banco reentregando em loop um payload que
     # nunca ia funcionar. Corpo vazio virava evento com todos os campos nulos,
@@ -166,7 +192,11 @@ async def _handle(banco: str, request: Request, tenant_id: str | None) -> Webhoo
             detail=f"corpo do webhook deve ser um objeto JSON; recebido: {type(body).__name__}")
     if not body:
         raise HTTPException(status_code=422, detail="corpo do webhook vazio")
+    return _processar(banco, tenant_id, dict(request.headers), body, bruto)
 
+
+def _processar(banco: str, tenant_id: str | None, headers: dict[str, str],
+               body: dict[str, Any], bruto: bytes) -> WebhookEvent:
     klass = _NORMALIZERS[banco]
 
     # Dedup ANTES de normalizar: o banco reentrega até receber 2xx, e sem isto o
@@ -177,8 +207,7 @@ async def _handle(banco: str, request: Request, tenant_id: str | None) -> Webhoo
         return WebhookEvent(event="duplicado", raw={"banco": banco})
 
     try:
-        event = klass(account_config={}, credentials={}).normalizar_webhook(
-            dict(request.headers), body)
+        event = klass(account_config={}, credentials={}).normalizar_webhook(headers, body)
         event = _confirmar_no_banco(banco, tenant_id, event)
 
         # Push assinado (HMAC) ao consumidor DONO do tenant, para a URL que ele
@@ -243,8 +272,8 @@ _BANCO_EMISSOR = Path(
 )
 
 
-@router.post("/{banco}", response_model=WebhookEvent)
-async def receber(request: Request, banco: BancoEmissor = _BANCO_EMISSOR) -> WebhookEvent:
+@router.post("/{banco}", response_model=WebhookEvent | list[WebhookEvent])
+async def receber(request: Request, banco: BancoEmissor = _BANCO_EMISSOR) -> WebhookEvent | list[WebhookEvent]:
     """Webhook sem tenant na rota: o evento é normalizado e devolvido, mas
     **não é repassado a ninguém** — o destino é por tenant
     (`/config/webhook-eventos`), e aqui não há tenant.
@@ -255,9 +284,12 @@ async def receber(request: Request, banco: BancoEmissor = _BANCO_EMISSOR) -> Web
     return await _handle(banco.value, request, tenant_id=None)
 
 
-@router.post("/{banco}/{tenant_id}", response_model=WebhookEvent)
+@router.post("/{banco}/{tenant_id}", response_model=WebhookEvent | list[WebhookEvent])
 async def receber_por_tenant(request: Request, tenant_id: str,
-                             banco: BancoEmissor = _BANCO_EMISSOR) -> WebhookEvent:
+                             banco: BancoEmissor = _BANCO_EMISSOR) -> WebhookEvent | list[WebhookEvent]:
     """Webhook por tenant (multi-sistema). O banco aponta o callback de cada conta
-    para esta URL; o tenant vem do path e roteia para o consumidor dono."""
+    para esta URL; o tenant vem do path e roteia para o consumidor dono.
+
+    O Inter manda o callback de cobrança como **lista**: cada item vira um
+    evento, e a resposta é a lista dos eventos."""
     return await _handle(banco.value, request, tenant_id=tenant_id)

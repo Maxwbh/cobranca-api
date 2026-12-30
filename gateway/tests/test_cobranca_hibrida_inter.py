@@ -56,10 +56,9 @@ def test_a_pagina_diz_o_que_a_spec_e_a_evidencia_provam():
         assert caso in texto, caso
 
 
-def test_a_pagina_registra_o_webhook_recusado_enquanto_ele_for_recusado(client, monkeypatch):
-    """O callback de cobrança do Inter é um ARRAY (spec). Enquanto a rota
-    recusar array, a página tem de dizer isso; quando passar a aceitar, este
-    teste cai e manda atualizar a página."""
+def test_a_pagina_diz_que_o_webhook_em_lista_foi_corrigido_e_a_rota_aceita(client, monkeypatch):
+    """O callback de cobrança do Inter é um ARRAY (spec). A rota recusava; a
+    página registra a correção, e este teste cai se a rota voltar a recusar."""
     inv = json.loads(INVENTARIO.read_text(encoding="utf-8"))
     assert inv["callback"]["corpo_tipo"] == "array"
     item = {"codigoSolicitacao": "x", "situacao": "RECEBIDO",
@@ -67,12 +66,10 @@ def test_a_pagina_registra_o_webhook_recusado_enquanto_ele_for_recusado(client, 
             "valorTotalRecebido": "150.00", "origemRecebimento": "PIX"}
     monkeypatch.setenv("WEBHOOK_TOKEN__INTER", "t")
     r = client.post("/webhooks/inter", json=[item], headers={"x-webhook-token": "t"})
-    if r.status_code == 422 and "list" in r.text:
-        assert "webhook de cobrança do Inter é recusado" in PAGINA.read_text(encoding="utf-8")
-    else:
-        raise AssertionError(
-            f"/webhooks/inter respondeu {r.status_code} ao array da spec: "
-            "atualize a página de novidades regulatórias")
+    assert r.status_code == 200, r.text
+    assert r.json()[0]["valor"] == "150.00"
+    assert "webhook de cobrança do Inter era recusado — corrigido" in PAGINA.read_text(
+        encoding="utf-8")
 
 
 def test_o_roteiro_tem_as_medicoes_na_ordem():

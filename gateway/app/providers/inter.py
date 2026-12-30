@@ -245,6 +245,9 @@ class InterProvider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMix
         """A notificação do Inter traz a cobrança com a situação nova.
 
         O Pix segue o webhook BACEN, tratado pelo mixin — aqui é só o boleto.
+        O callback de cobrança é um ARRAY de `CallbackCobranca` (spec); a rota
+        entrega aqui um item por vez. O item não tem `valorNominal`: o valor
+        pago vem em `valorTotalRecebido`.
         """
         cobranca = body.get("cobranca") or body
         situacao = cobranca.get("situacao") or body.get("situacao")
@@ -254,7 +257,7 @@ class InterProvider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMix
                 or body.get("codigoSolicitacao")),
             status=_map_status(situacao),
             paid_at=cobranca.get("dataHoraSituacao") or cobranca.get("dataSituacao"),
-            valor=cobranca.get("valorNominal"),
+            valor=cobranca.get("valorTotalRecebido") or cobranca.get("valorNominal"),
             raw=body,
         )
 
