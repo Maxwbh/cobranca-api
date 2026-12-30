@@ -1873,7 +1873,7 @@ components:
             juntas.
 
             '
-          example: 1.1.3
+          example: 1.1.4
         engine:
           type: string
           example: pycobranca
@@ -1910,7 +1910,7 @@ components:
           properties:
             version:
               type: string
-              example: 1.1.3
+              example: 1.1.4
             repository:
               type: string
               example: https://github.com/Maxwbh/pyCobranca

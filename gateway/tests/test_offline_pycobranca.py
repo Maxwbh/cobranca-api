@@ -1757,3 +1757,27 @@ def test_o_nome_vem_do_layout_e_nao_de_uma_copia_da_regra_aqui(monkeypatch):
     # E o layout do Inter continua publicando o nome — se parar, a rota
     # silenciosamente voltaria a inventar um nome que o banco recusa.
     assert hasattr(pycob._REMESSAS[("inter", "cnab400", False)], "nome_arquivo")
+
+
+def test_a_remessa_400_do_bradesco_fecha_com_1a(client):
+    """O manual do Bradesco pede `0D0A` no fim de cada registro e `1A` depois
+    do trailer; sem o `1A`, o Net Empresa lia uma linha vazia no fim e recusava
+    a remessa (corrigido na pyCobrança 1.1.4). A API entrega os bytes como a
+    engine os gera: quem grava o arquivo não pode tirar o `1A`."""
+    dados = {
+        "empresa_mae": "Empresa Teste LTDA", "documento_cedente": "11222333000181",
+        "agencia": "3073", "conta_corrente": "1234567", "digito_conta": "0",
+        "convenio": "1234567", "carteira": "09", "sequencial_remessa": 1,
+        "pagamentos": [{"nosso_numero": "12345678901", "numero_documento": "DOC-1",
+                         "data_vencimento": "2027-12-31", "valor": 1500.0,
+                         "sacado": "Joao da Silva", "sacado_documento": "52998224725",
+                         "sacado_endereco": "Rua Teste, 100", "sacado_bairro": "Centro",
+                         "sacado_cidade": "Sao Paulo", "sacado_uf": "SP",
+                         "sacado_cep": "01000000"}],
+    }
+    r = client.post("/api/remessa?bank=bradesco&type=cnab400",
+                    files={"data": ("r.json", json.dumps(dados), "application/json")})
+    assert r.status_code == 200, r.text
+    assert r.content.endswith(b"\r\n\x1a"), repr(r.content[-6:])
+    registros = r.content[:-1].split(b"\r\n")[:-1]
+    assert registros and all(len(x) == 400 for x in registros)
