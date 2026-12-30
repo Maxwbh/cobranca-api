@@ -113,19 +113,20 @@ spec publicada da API Cobrança (Boleto com Pix), com os campos extraídos em
 | Cancelamento do Pix e devolução do duplicado | não medido | a spec não tem campo de devolução na cobrança; o `situacao` do callback não tem estado para ela |
 
 **Achados que a medição trouxe, fora da cobrança híbrida:**
-- **o webhook de cobrança do Inter é recusado.** A spec declara o corpo do
-  callback como **array** de `CallbackCobranca`, e `/webhooks/inter` responde
-  `422` ("deve ser um objeto JSON; recebido: list") — medido com o formato da
-  spec. O Inter tenta mais quatro vezes e desiste;
-- **o `valor` do evento sai nulo.** O normalizador lê `valorNominal`, que o
-  callback não tem; o valor pago vem em `valorTotalRecebido`;
+- **o webhook de cobrança do Inter era recusado — corrigido.** A spec declara o
+  corpo do callback como **array** de `CallbackCobranca`, e `/webhooks/inter`
+  respondia `422` ("deve ser um objeto JSON; recebido: list"); o Inter tenta
+  mais quatro vezes e desiste. Agora cada item vira um evento, com dedup,
+  confirmação no banco e entrega por item, e a resposta é a lista dos eventos;
+- **o `valor` do evento saía nulo — corrigido.** O normalizador lia
+  `valorNominal`, que o callback não tem; agora lê `valorTotalRecebido`;
 - **`formasRecebimento` sai como a string `"BOLETO_PIX"`.** A spec define uma
   lista com `BOLETO`, `PIX` e `SEM_FORMA_PAGAMENTO`; o sandbox aceitou e devolveu
   o QR, mas o valor não está no contrato.
 
 **Para fechar o Inter:**
 1. rodar `scripts/homologacao_inter.py BH_01 BH_02 BH_03 BH_04 BH_05` com a credencial do sandbox e anexar a evidência;
-2. corrigir o recebimento do webhook (array) antes de ligar `liquidado_via` (#84).
+2. cadastrar no Inter a rota com tenant (`/webhooks/inter/{tenant_id}`) e conferir que o callback do `BH_01` chega como evento.
 
 Sem essa medição, o campo `liquidado_via` seria palpite. O primeiro passo é ler
 o contrato de cada banco (ou o que o sandbox devolve) e registrar aqui.

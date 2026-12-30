@@ -932,10 +932,20 @@ textos:
   es: Recibir por Tenant
 - pt: 'Webhook por tenant (multi-sistema). O banco aponta o callback de cada conta
 
-    para esta URL; o tenant vem do path e roteia para o consumidor dono.'
+    para esta URL; o tenant vem do path e roteia para o consumidor dono.
+
+
+    O Inter manda o callback de cobrança como **lista**: cada item vira um
+
+    evento, e a resposta é a lista dos eventos.'
   es: 'Webhook por tenant (multisistema). El banco apunta el callback de cada cuenta
 
-    a esta URL; el tenant viene del path y enruta al consumidor dueño.'
+    a esta URL; el tenant viene del path y enruta al consumidor dueño.
+
+
+    Inter envía el callback de cobro como **lista**: cada ítem se convierte en un
+
+    evento, y la respuesta es la lista de los eventos.'
 - pt: Sonda de disponibilidade
   es: Sonda de disponibilidad
 - pt: 'Prova que **o processo está de pé e roteando** — e só isso.
