@@ -868,6 +868,14 @@ transformava toda notificação em pagamento perdido em silêncio. O corpo tamb�
 precisa ser um objeto JSON não vazio: `"texto"` e `[1,2,3]` davam `500`, e o
 banco reentregava em loop um payload que nunca ia funcionar.
 
+**O Inter é a exceção: o callback de cobrança dele é uma lista** de cobranças
+(é o que a spec do banco declara). `/webhooks/inter` aceita a lista, trata cada
+item como uma notificação — dedup, confirmação no banco e entrega ao consumidor
+por item — e responde a **lista** dos eventos. Se a entrega de um item falhar, a
+resposta é erro e o banco reentrega: os itens que já saíram voltam como
+`duplicado`, e o que falhou é processado. Lista vazia, ou com item que não é
+objeto, é `422`. Para C6 e Sicoob, lista continua `422`.
+
 ### `GET /health`
 `{"status": "ok"}`.
 

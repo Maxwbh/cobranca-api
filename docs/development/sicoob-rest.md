@@ -104,8 +104,10 @@ access_token     # SÓ sandbox (token estático do portal, sem mTLS)
 | Extrato conta-corrente | `GET /conta-corrente/v4/extrato/{mes}/{ano}` (mensal) | `GET /extrato` |
 | Webhook Pix | BACEN (`/webhook`, push com array `pix`) | `POST /webhooks/sicoob[/{tenant}]` |
 
-**Boleto híbrido:** com chave Pix vinculada à conta, a emissão v3 já devolve
-`pixCopiaECola` (QR no boleto) — normalizado em `CobrancaOut.pix_copia_cola`.
+**Boleto híbrido:** com chave Pix vinculada à conta, a emissão v3 já devolve o
+QR no boleto. O campo é `qrCode` — é o que a consulta e a segunda via do sandbox
+trazem —, e `pixCopiaECola` também é lido; os dois saem em
+`CobrancaOut.pix_copia_cola` na emissão, na consulta e na segunda via.
 
 ## Pix Automático, recebidos e webhook por chave (BACEN, compartilhado)
 

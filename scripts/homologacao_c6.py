@@ -393,6 +393,37 @@ def bp_04():
     return API("DELETE", f"/bolepix/{ESTADO['bolepix_ref']}", params=_q())
 
 
+# --- BH: medição da cobrança híbrida (Res. BCB 587, issue #81) ------------------
+#
+# Fora do formulário do C6 (o preenchedor só casa os prefixos do roteiro): são
+# perguntas desta API ao banco. O art. 11-AA, § 2º, só admite cobrança híbrida
+# com Pix Cobrança COM VENCIMENTO. A evidência de 26/08/2026 mostra o QR do
+# Bolepix numa location `qrs2/v2/cobv/`; estes casos provam o resto: que o
+# `payment_method.pix.reference` é o txid de uma cobv consultável, e o que
+# acontece com ela quando o boleto é cancelado.
+
+def _txid_do_bolepix() -> str:
+    st, b = API("GET", f"/bolepix/{ESTADO['bolepix_ref']}", params=_q())
+    ref = (((b or {}).get("raw") or {}).get("payment_method") or {}).get("pix", {}).get("reference")
+    if not ref:
+        raise RuntimeError(f"o Bolepix não devolveu payment_method.pix.reference (HTTP {st})")
+    ESTADO["bolepix_txid"] = ref
+    return ref
+
+
+def bh_01():
+    """O `reference` do Pix do Bolepix é o txid de uma cobv? Responde a cobv."""
+    return API("GET", f"/pix/{_txid_do_bolepix()}", params=_q(vencimento="true"))
+
+
+def bh_02():
+    """Depois do cancelamento do boleto (BP_04), o que a cobv diz."""
+    txid = ESTADO.get("bolepix_txid")
+    if not txid:
+        raise RuntimeError("BH_01 não obteve o txid da cobv do Bolepix")
+    return API("GET", f"/pix/{txid}", params=_q(vencimento="true"))
+
+
 def c_01():
     st, b = API("POST", "/checkout", json={
         "tenant_id": TENANT, "provider": "c6",
@@ -709,7 +740,9 @@ CASOS = [
     ("BP_01_02", "Criar cobrança com external_reference_id duplicado", bp_01_02),
     ("BP_02", "Consultar cobrança Bolepix", bp_02),
     ("BP_03", "Consultar PDF de Bolepix", bp_03),
+    ("BH_01", "Medição: o Pix do Bolepix é uma cobv consultável", bh_01),
     ("BP_04", "Cancelar Bolepix", bp_04),
+    ("BH_02", "Medição: a cobv do Bolepix depois do cancelamento", bh_02),
     ("C_01", "Criação de checkout", c_01),
     ("C_02", "Consulta de checkout", c_02),
     ("C_03", "Cancelamento de checkout", c_03),

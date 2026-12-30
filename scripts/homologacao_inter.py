@@ -338,6 +338,77 @@ AUSENTES: dict[str, tuple[str, str]] = {
 }
 
 
+# --- BH: medição da cobrança híbrida (Res. BCB 587, issue #82) ----------------
+#
+# A spec "API Cobrança (Boleto com Pix)" publica a origem do recebimento
+# (`origemRecebimento`: BOLETO | PIX) na consulta e no callback, e uma rota que
+# só existe no sandbox para PAGAR a cobrança por um dos dois meios
+# (`POST /cobrancas/{codigoSolicitacao}/pagar`, `pagarCom`). Estes casos pagam
+# por cada meio e registram o que a consulta da API devolve.
+#
+# O pagamento é a única chamada que vai direto ao banco, e não pela API: a rota
+# é exclusiva do sandbox e não faz parte do produto. A consulta que mede o
+# resultado é pela API, como os outros casos.
+
+def _emitir(chave: str) -> str:
+    st, b = b_01()
+    if not (isinstance(b, dict) and b.get("id")):
+        raise RuntimeError(f"emissão para a medição falhou (HTTP {st}): {b}")
+    ESTADO[chave] = str(b["id"])
+    return ESTADO[chave]
+
+
+def _pagar_no_sandbox(codigo: str, meio: str):
+    from app.core.vault import get_vault
+    from app.providers.inter import _BILLING
+    from app.registry import build_rest_provider
+    from app.schemas import Banco, Provider
+    prov = build_rest_provider(provider=Provider.on, tenant_id=TENANT, banco=Banco.inter,
+                               account_config=_conta(), vault=get_vault())
+    return prov._client().request("POST", f"{_BILLING}/{codigo}/pagar", json={"pagarCom": meio})
+
+
+def _origem(chave: str):
+    st, b = API("GET", f"/cobranca/{ESTADO[chave]}", params=_q())
+    cob = (((b or {}).get("raw") or {}).get("cobranca") or {}) if isinstance(b, dict) else {}
+    resumo = {k: cob.get(k) for k in ("situacao", "origemRecebimento", "valorTotalRecebido",
+                                       "dataSituacao")}
+    return st, {"medido": resumo, "resposta": b}
+
+
+def bh_01():
+    """Paga pelo Pix (sandbox) uma cobrança híbrida recém-emitida."""
+    return 200, _pagar_no_sandbox(_emitir("bh_pix"), "PIX")
+
+
+def bh_02():
+    """A consulta da API depois do pagamento pelo Pix: `origemRecebimento`."""
+    return _origem("bh_pix")
+
+
+def bh_03():
+    """Paga pelo boleto (sandbox) outra cobrança híbrida."""
+    return 200, _pagar_no_sandbox(_emitir("bh_boleto"), "BOLETO")
+
+
+def bh_04():
+    """A consulta da API depois do pagamento pelo boleto."""
+    return _origem("bh_boleto")
+
+
+def bh_05():
+    """Pix depois do boleto pago: o art. 39, V, manda recusar. Mede o que o
+    sandbox faz com o segundo pagamento, e a consulta logo depois."""
+    if "bh_boleto" not in ESTADO:
+        raise RuntimeError("BH_03 não emitiu a cobrança paga pelo boleto")
+    try:
+        pago = _pagar_no_sandbox(ESTADO["bh_boleto"], "PIX")
+    except Exception as e:  # noqa: BLE001 — a recusa É o que está sendo medido
+        pago = {"recusado": f"{type(e).__name__}: {e}"}
+    st, consulta = _origem("bh_boleto")
+    return st, {"segundo_pagamento": pago, **consulta}
+
+
 #: Caso cujo SUCESSO é uma recusa. Sem isto o runner leria 2xx como único
 #: resultado bom, e uma rota que parasse de recusar entraria no relatório como
 #: aprovada — que é o inverso do que o caso prova.
@@ -361,6 +432,11 @@ CASOS = [
     ("P_04", "Pix recebidos no período", p_04),
     ("P_05", "Webhook Pix por chave", p_05),
     ("E_01", "Extrato da conta", e_01),
+    ("BH_01", "Medição: pagar a cobrança híbrida pelo Pix (sandbox)", bh_01),
+    ("BH_02", "Medição: origemRecebimento depois do Pix", bh_02),
+    ("BH_03", "Medição: pagar a cobrança híbrida pelo boleto (sandbox)", bh_03),
+    ("BH_04", "Medição: origemRecebimento depois do boleto", bh_04),
+    ("BH_05", "Medição: Pix depois do boleto pago (art. 39, V)", bh_05),
 ]
 
 # B_04 (cancelar) vem depois de B_05/B_06 de propósito: consultar e imprimir um

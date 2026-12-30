@@ -14389,7 +14389,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WebhookEvent"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WebhookEvent"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WebhookEvent"
+                      }
+                    }
+                  ],
+                  "title": "Response Receber Webhooks  Banco  Post"
                 }
               }
             }
@@ -14423,7 +14434,7 @@
           "webhooks"
         ],
         "summary": "Recibir por Tenant",
-        "description": "Webhook por tenant (multisistema). El banco apunta el callback de cada cuenta\na esta URL; el tenant viene del path y enruta al consumidor dueño.",
+        "description": "Webhook por tenant (multisistema). El banco apunta el callback de cada cuenta\na esta URL; el tenant viene del path y enruta al consumidor dueño.\n\nInter envía el callback de cobro como **lista**: cada ítem se convierte en un\nevento, y la respuesta es la lista de los eventos.",
         "operationId": "receber_por_tenant_webhooks__banco___tenant_id__post",
         "parameters": [
           {
@@ -14455,7 +14466,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WebhookEvent"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WebhookEvent"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WebhookEvent"
+                      }
+                    }
+                  ],
+                  "title": "Response Receber Por Tenant Webhooks  Banco   Tenant Id  Post"
                 }
               }
             }

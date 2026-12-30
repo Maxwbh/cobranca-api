@@ -19,6 +19,7 @@ integrar começa pela [documentação da API](../).
 | [Plano de jobs em lote](plano-jobs-lote.md) | Desenho do processamento assíncrono |
 | [Serviços online por banco](servicos-online-por-banco.md) | O que cada um dos 19 bancos do catálogo offline oferece de API online, um a um |
 | [Pix Automático por banco](pix-automatico.md) | O que está validado em cada banco, e o que a evidência prova |
+| [Novidades regulatórias 2027](novidades-regulatorias-2027.md) | Cobrança híbrida (Res. BCB 587, 1º/02/2027), split payment, duplicata escritural, Pix Automático e MED 2.0: o que muda em cada banco integrado |
 | [Open Finance](open-finance.md) | O que os bancos publicam no diretório, o que a entrada custaria e por que segue fora de escopo |
 | [Cenário de teste (Postman/HML)](https://github.com/Maxwbh/cobranca-api/blob/main/postman/README.md) | Coleção de regressão, matriz de rastreabilidade e critérios de aceite |
 
