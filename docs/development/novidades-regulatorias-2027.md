@@ -145,10 +145,11 @@ O portal (`developers.sicoob.com.br/portal/`) responde `403` com a página de
 | Cancelamento do Pix e devolução do duplicado | não medido | idem |
 
 **Achado que a medição trouxe, fora da cobrança híbrida:**
-- **a consulta do boleto perde o QR.** O Sicoob devolve o EMV em `qrCode`; a
-  emissão lê `pixCopiaECola` ou `qrCode`, mas a consulta lê só `pixCopiaECola`.
-  No B_02, `pix_copia_cola` sai `null` com o `qrCode` presente no `raw` — e o
-  polling de liquidação é justamente a consulta.
+- **a consulta do boleto perdia o QR — corrigido.** O Sicoob devolve o EMV em
+  `qrCode`; a emissão lia `pixCopiaECola` ou `qrCode`, mas a consulta lia só
+  `pixCopiaECola`. No B_02, `pix_copia_cola` saía `null` com o `qrCode` presente
+  no `raw` — e o polling de liquidação é justamente a consulta. Agora a consulta
+  lê os dois campos, como a emissão.
 
 **Para fechar o Sicoob:**
 1. ler a spec da Cobrança Bancária v3 com login no portal, fora do WAF,

@@ -111,8 +111,11 @@ class SicoobProvider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMi
             id=cobranca_id,
             status=_map_status(res.get("situacaoBoleto") or res.get("situacao")) or Status.pendente,
             linha_digitavel=res.get("linhaDigitavel"),
-            pix_copia_cola=res.get("pixCopiaECola"),
-            pix_vinculado=True if res.get("pixCopiaECola") else None,
+            # O Sicoob devolve o EMV do híbrido em `qrCode` (é o que a consulta
+            # do sandbox traz). Ler só `pixCopiaECola` perdia o QR justamente na
+            # chamada do polling de liquidação; a emissão já lia os dois.
+            pix_copia_cola=res.get("pixCopiaECola") or res.get("qrCode"),
+            pix_vinculado=True if (res.get("pixCopiaECola") or res.get("qrCode")) else None,
             raw=data,
         )
 
