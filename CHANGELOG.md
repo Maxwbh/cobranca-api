@@ -23,6 +23,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **⚠️ Retorno 400 do Bradesco e do Santander: um título por título.** O registro complementar (QR Code, rateio, vínculo a ativo) deixa de virar mais um título e completa o anterior, com a chave ou URL do QR em `codigo_chave_dict` e o `txid`.
 
 ### Corrigido
+- **Consulta de boleto do Sicoob devolve o QR do híbrido.** O Sicoob manda o EMV em `qrCode`, e `GET /cobranca/{id}` lia só `pixCopiaECola`: `pix_copia_cola` saía `null` justamente na consulta usada no polling de liquidação. A segunda via (`GET /cobranca/{id}/pdf`) também passa a devolver o QR. A emissão já lia os dois campos.
 - **Webhook de cobrança do Inter.** O Inter manda o callback como uma lista de cobranças, e `/webhooks/inter` recusava toda lista com `422`: nenhuma liquidação do Inter chegava, e o banco desiste depois de quatro reentregas. Agora cada item vira um evento, com dedup, confirmação e entrega por item, e a resposta é a lista dos eventos. O `valor` do evento, que saía nulo, passa a ser o `valorTotalRecebido`.
 - **Remessa 400 do Bradesco:** o logradouro longo perdia o número (saía cortado em 20 posições, e cidade e UF sem separador); e nosso número zerado com a empresa emitindo gerava arquivo que o banco recusa — agora é recusado antes de gerar o arquivo.
 
