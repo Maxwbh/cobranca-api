@@ -73,7 +73,7 @@ Cancelamento e devolução são do banco.
 | Banco | Rota do híbrido | Hoje no código | A conferir |
 |---|---|---|---|
 | C6 | `POST /v2/bank_slips` (Bolepix) | EMV devolvido pelo banco, QR dinâmico vinculado ao título (`c6.py`, `_bolepix_out`) | **cobv: sim** (medido, abaixo). Falta: o C6 mantém o Bolepix depois de 1º/02? Como informa o meio de liquidação e a devolução? |
-| Inter | `/cobranca/v3/cobrancas` | `pixCopiaECola` na emissão | o QR é uma **cobv**? Que `situacao` e que webhook marcam pago pelo Pix × pelo boleto? |
+| Inter | `/cobranca/v3/cobrancas` | `pixCopiaECola` na emissão | **cobv: sim**; o meio vem em `origemRecebimento` (medido, abaixo). Falta: rodar os casos BH no sandbox |
 | Sicoob | `/cobranca-bancaria/v3` | `pixCopiaECola`/`qrCode` quando a conta tem chave Pix | idem; e se o boleto v3 passa a exigir cobv |
 
 #### C6 — medido em 30/12/2026 ([#81](https://github.com/Maxwbh/cobranca-api/issues/81))
@@ -95,6 +95,37 @@ casos BP_01_01 a BP_04.
 1. rodar `scripts/homologacao_c6.py BP_01_01 BP_02 BH_01 BP_04 BH_02` na janela do sandbox (seg–sex, 7h–23h) e anexar a evidência. O BP_04 depende de a CIP ter processado o registro (ver o [README da homologação](../homologacao/README.md)): só vale o BH_02 de um cancelamento que respondeu 2xx;
 2. ler, com login, a spec do Bolepix e a de notificações, procurando o campo do meio de pagamento, o `e2eid` e a devolução;
 3. perguntar ao C6 se o Bolepix continua depois de 1º/02/2027, já que a oferta é facultativa (§ 4º).
+
+#### Inter — medido em 30/12/2026 ([#82](https://github.com/Maxwbh/cobranca-api/issues/82))
+
+Fontes: a evidência do sandbox de 26/08/2026
+([`evidencia-sandbox-inter.json`](../homologacao/evidencia-sandbox-inter.json)) e a
+spec publicada da API Cobrança (Boleto com Pix), com os campos extraídos em
+[`evidencia-cobranca-hibrida-inter.json`](../homologacao/evidencia-cobranca-hibrida-inter.json).
+
+| Pergunta | Resposta | Prova |
+|---|---|---|
+| O QR do boleto híbrido é uma **cobv**? | **Sim** | o EMV aponta para `cdpj-sandbox.partners.uatinter.co/pj-s/v2/cobv/…` (B_01, B_02, C_01); a cob imediata vem em `pj-s/v2/…`, sem `cobv` (P_01). A spec diz o mesmo: sem `formasRecebimento`, a cobrança sai com o boleto e "o PIX cobrança com vencimento" |
+| O Inter diz o txid da cobv? | **Sim**: `pix.txid` | na consulta e no callback (`^[a-zA-Z0-9]{26,35}$`) |
+| Por qual meio a cobrança foi paga? | **`origemRecebimento`**: `BOLETO` ou `PIX` | na consulta da cobrança e em cada item do callback |
+| Dá para medir no sandbox? | **Sim** | `POST /cobrancas/{codigoSolicitacao}/pagar` com `pagarCom` `PIX` ou `BOLETO`, exclusivo do sandbox, dispara o callback. Casos `BH_01` a `BH_05` do roteiro, ainda não executados |
+| Pix depois do boleto pago (art. 39, V) | não medido | caso `BH_05` |
+| Cancelamento do Pix e devolução do duplicado | não medido | a spec não tem campo de devolução na cobrança; o `situacao` do callback não tem estado para ela |
+
+**Achados que a medição trouxe, fora da cobrança híbrida:**
+- **o webhook de cobrança do Inter é recusado.** A spec declara o corpo do
+  callback como **array** de `CallbackCobranca`, e `/webhooks/inter` responde
+  `422` ("deve ser um objeto JSON; recebido: list") — medido com o formato da
+  spec. O Inter tenta mais quatro vezes e desiste;
+- **o `valor` do evento sai nulo.** O normalizador lê `valorNominal`, que o
+  callback não tem; o valor pago vem em `valorTotalRecebido`;
+- **`formasRecebimento` sai como a string `"BOLETO_PIX"`.** A spec define uma
+  lista com `BOLETO`, `PIX` e `SEM_FORMA_PAGAMENTO`; o sandbox aceitou e devolveu
+  o QR, mas o valor não está no contrato.
+
+**Para fechar o Inter:**
+1. rodar `scripts/homologacao_inter.py BH_01 BH_02 BH_03 BH_04 BH_05` com a credencial do sandbox e anexar a evidência;
+2. corrigir o recebimento do webhook (array) antes de ligar `liquidado_via` (#84).
 
 Sem essa medição, o campo `liquidado_via` seria palpite. O primeiro passo é ler
 o contrato de cada banco (ou o que o sandbox devolve) e registrar aqui.
