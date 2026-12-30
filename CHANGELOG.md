@@ -16,6 +16,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+> **Antes de atualizar, se você gera remessa 400 do Bradesco ou lê retorno 400 do Bradesco ou do Santander:** veja as duas entradas abaixo — vêm da engine pyCobrança 1.1.4.
+
+### Alterado
+- **⚠️ Remessa 400 do Bradesco fecha com `1A`.** O arquivo termina em `\r\n\x1a` depois do trailer, como o manual pede; sem o `1A`, o Net Empresa recusava a remessa. Grave o arquivo com os bytes como vieram, sem tirar o `1A`.
+- **⚠️ Retorno 400 do Bradesco e do Santander: um título por título.** O registro complementar (QR Code, rateio, vínculo a ativo) deixa de virar mais um título e completa o anterior, com a chave ou URL do QR em `codigo_chave_dict` e o `txid`.
+
+### Corrigido
+- **Remessa 400 do Bradesco:** o logradouro longo perdia o número (saía cortado em 20 posições, e cidade e UF sem separador); e nosso número zerado com a empresa emitindo gerava arquivo que o banco recusa — agora é recusado antes de gerar o arquivo.
+
 ## [3.1.0] - 2026-12-28
 
 > **Antes de atualizar:** cadastre as credenciais de produção com `"ambiente": "producao"` (sem ele, os bancos são chamados no sandbox), confira se quem pede `provider=on` quer mesmo o banco (nada mais rebaixa para a engine) e inscreva cada consumidor em `PUT /config/webhook-eventos` (sem inscrição, os eventos não saem). As mudanças estão marcadas com ⚠️ abaixo.
