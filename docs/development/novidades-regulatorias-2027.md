@@ -148,8 +148,9 @@ O portal (`developers.sicoob.com.br/portal/`) responde `403` com a página de
 - **a consulta do boleto perdia o QR — corrigido.** O Sicoob devolve o EMV em
   `qrCode`; a emissão lia `pixCopiaECola` ou `qrCode`, mas a consulta lia só
   `pixCopiaECola`. No B_02, `pix_copia_cola` saía `null` com o `qrCode` presente
-  no `raw` — e o polling de liquidação é justamente a consulta. Agora a consulta
-  lê os dois campos, como a emissão.
+  no `raw` — e o polling de liquidação é justamente a consulta. A segunda via
+  (B_03) tinha o mesmo defeito. Agora a consulta e a segunda via leem os dois
+  campos, como a emissão.
 
 **Para fechar o Sicoob:**
 1. ler a spec da Cobrança Bancária v3 com login no portal, fora do WAF,

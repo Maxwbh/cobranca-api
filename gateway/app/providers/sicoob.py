@@ -15,7 +15,8 @@
 # APIs:
 #   - Cobrança Bancária v3: /cobranca-bancaria/v3 (v2 descontinuada em 2025).
 #     Boleto HÍBRIDO: quando a conta tem chave Pix vinculada, a emissão já
-#     devolve pixCopiaECola (QR no boleto).
+#     devolve o QR no boleto. O campo é `qrCode` (é o que a consulta e a
+#     segunda via do sandbox trazem); `pixCopiaECola` também é lido.
 #   - Pix Recebimentos: /pix/api/v2 — PADRÃO BACEN, idêntico ao C6 → herdado
 #     do BacenPixMixin (cob, cobv, lotecobv, revisões, listas).
 #   - Conta Corrente v4 (extrato mensal): scopes cco_extrato/cco_saldo —
@@ -130,7 +131,10 @@ class SicoobProvider(BacenPixMixin, BacenPixRecebidosMixin, BacenPixAutomaticoMi
             },
         )
         res = data.get("resultado") or data
+        # A segunda via traz o mesmo `qrCode` da consulta (B_03 do sandbox).
+        qr = res.get("pixCopiaECola") or res.get("qrCode")
         return CobrancaOut(id=cobranca_id, status=Status.pendente,
+                           pix_copia_cola=qr, pix_vinculado=True if qr else None,
                            pdf_base64=res.get("pdfBoleto"), raw=data)
 
     def baixar(self, cobranca_id: str) -> CobrancaOut:

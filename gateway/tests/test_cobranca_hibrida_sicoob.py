@@ -59,3 +59,15 @@ def test_a_consulta_pela_api_devolve_o_qr(client, monkeypatch):
                        json.dumps({"client_id": "x"}).encode()).decode()})
     assert r.status_code == 200, r.text
     assert r.json()["pix_copia_cola"] == raw["resultado"]["qrCode"]
+
+
+def test_a_segunda_via_tambem_devolve_o_qr():
+    """A segunda via do Sicoob traz o mesmo `qrCode` da consulta (B_03), e
+    `GET /cobranca/{id}/pdf` devolvia só o PDF."""
+    raw = _resultados()["B_03"]["response_body"]["raw"]
+    qr = raw["resultado"]["qrCode"]
+    cliente = type("C", (), {"request": lambda self, *a, **k: raw})()
+    prov = SicoobProvider(account_config={"numeroCliente": 1}, credentials={})
+    prov._client = lambda: cliente
+    out = prov.pdf("17654321")
+    assert out.pix_copia_cola == qr and out.pix_vinculado is True
