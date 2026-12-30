@@ -26,7 +26,11 @@ psycopg[binary]>=3.1
 # banco conferida contra o manual (Santander 240 era invertida, Santander 400
 # partia códigos de 3 em pares, BNB devolvia a "Tabela de Erros" crua). Com a
 # 1.1.2 a chave some da resposta e `test_motivos_do_retorno.py` fica vermelho.
-pycobranca>=1.1.3,<2
+#
+# Piso 1.1.4: a remessa 400 do Bradesco fecha com `1A` depois do trailer, como
+# o manual pede — sem ele o Net Empresa recusava o arquivo. Com a 1.1.3,
+# `test_a_remessa_400_do_bradesco_fecha_com_1a` fica vermelho.
+pycobranca>=1.1.4,<2
 pypdf>=4.0        # merge de boletos em PDF único (/api/boleto/multi)
 pyyaml>=6.0.3       # spec OpenAPI do offline
 python-multipart>=0.0.9  # uploads multipart (/api/remessa, /api/retorno, /api/ofx)
