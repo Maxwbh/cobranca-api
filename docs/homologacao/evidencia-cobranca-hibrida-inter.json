@@ -1,0 +1,32 @@
+{
+  "banco": "inter",
+  "codigo_banco": "077",
+  "recurso": "Cobrança híbrida (boleto com Pix)",
+  "fonte": {
+    "spec": "https://developers.inter.co/redocusaurus/swagger-cobranca-bolepix-yaml.yaml",
+    "titulo": "API Cobrança (Boleto com Pix)",
+    "obtida_em": "2026-12-30",
+    "sha256": "54d9539ab73c9ff72d6bc5b53ee18f7094cccaf6fa20d26ad415e7d82987a96a",
+    "como": "a URL da spec saiu do bundle /assets/js/main.*.js do portal, onde o redocusaurus a declara; os campos abaixo foram extraídos do YAML com yaml.safe_load"
+  },
+  "formas_recebimento": ["BOLETO", "PIX", "SEM_FORMA_PAGAMENTO"],
+  "formas_recebimento_tipo": "array",
+  "formas_recebimento_padrao": ["BOLETO", "PIX"],
+  "formas_recebimento_descricao": "Se não for informado, será criada a cobrança com o boleto e, caso haja uma chave registrada no Inter, o PIX cobrança com vencimento.",
+  "origem_recebimento": ["BOLETO", "PIX"],
+  "origem_recebimento_em": ["consulta da cobrança (cobranca.origemRecebimento)", "callback (CallbackCobranca.origemRecebimento)"],
+  "callback": {
+    "corpo_tipo": "array",
+    "item": "CallbackCobranca",
+    "item_campos": ["codigoBarras", "codigoSolicitacao", "dataHoraSituacao", "linhaDigitavel", "nossoNumero", "origemRecebimento", "pixCopiaECola", "seuNumero", "situacao", "txid", "valorTotalRecebido"],
+    "situacoes": ["RECEBIDO", "A_RECEBER", "MARCADO_RECEBIDO", "CANCELADO", "EXPIRADO", "FALHA_EMISSAO"],
+    "retentativas": "até 4 tentativas com intervalos de 20, 30, 60 e 120 minutos"
+  },
+  "pagar_sandbox": {
+    "rota": "POST /cobranca/v3/cobrancas/{codigoSolicitacao}/pagar",
+    "servidor": "https://cdpj-sandbox.partners.uatinter.co/cobranca/v3",
+    "corpo": {"pagarCom": ["BOLETO", "PIX"]},
+    "resposta": 204,
+    "descricao": "Pagamento de uma cobrança com código de barras ou QRCode (Exclusivo para o ambiente Sandbox). Após o pagamento, será disparado um callback com os dados da cobrança atualizados para seu webhook cadastrado."
+  }
+}
