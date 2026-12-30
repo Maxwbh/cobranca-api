@@ -72,9 +72,29 @@ Cancelamento e devolução são do banco.
 
 | Banco | Rota do híbrido | Hoje no código | A conferir |
 |---|---|---|---|
-| C6 | `POST /v2/bank_slips` (Bolepix) | EMV devolvido pelo banco, QR dinâmico vinculado ao título (`c6.py`, `_bolepix_out`) | o QR é uma **cobv**? O C6 mantém o Bolepix depois de 1º/02? Como informa o meio de liquidação e a devolução? |
+| C6 | `POST /v2/bank_slips` (Bolepix) | EMV devolvido pelo banco, QR dinâmico vinculado ao título (`c6.py`, `_bolepix_out`) | **cobv: sim** (medido, abaixo). Falta: o C6 mantém o Bolepix depois de 1º/02? Como informa o meio de liquidação e a devolução? |
 | Inter | `/cobranca/v3/cobrancas` | `pixCopiaECola` na emissão | o QR é uma **cobv**? Que `situacao` e que webhook marcam pago pelo Pix × pelo boleto? |
 | Sicoob | `/cobranca-bancaria/v3` | `pixCopiaECola`/`qrCode` quando a conta tem chave Pix | idem; e se o boleto v3 passa a exigir cobv |
+
+#### C6 — medido em 30/12/2026 ([#81](https://github.com/Maxwbh/cobranca-api/issues/81))
+
+Fonte: a evidência do sandbox de 26/08/2026
+([`docs/homologacao/evidencia-sandbox-c6.json`](../homologacao/evidencia-sandbox-c6.json)),
+casos BP_01_01 a BP_04.
+
+| Pergunta | Resposta | Prova |
+|---|---|---|
+| O QR do Bolepix é uma **cobv**? | **Sim** | o EMV aponta para a location `qrcode-h.c6pix.com/qrs2/v2/cobv/…` nos quatro casos BP. Na mesma evidência, a cob imediata usa `qrs1/v2/…` (P_01) e a cobv avulsa `qrs1/v2/cobv/…` (P_02): a location distingue os dois tipos |
+| O Bolepix diz o txid da cobv? | **Provável**: `payment_method.pix.reference` | 35 caracteres alfanuméricos, o formato de txid; consultá-lo como cobv é o caso `BH_01` do roteiro, ainda não executado |
+| O que acontece com a cobv quando o boleto é cancelado? | não medido | caso `BH_02`: consulta a cobv depois do BP_04 |
+| Como o C6 informa **por qual meio** a cobrança foi liquidada? | não medido | a resposta do Bolepix não traz campo de pagamento; o webhook normalizado lê só `payments[0].date` e `amount`. O roteiro v3.0 não tem caso que pague a cobrança no sandbox |
+| Como informa o cancelamento do Pix e a devolução do duplicado? | não medido | idem |
+| O C6 mantém o Bolepix depois de 1º/02/2027? | não medido | o portal (`developers.c6bank.com.br/apis/bolepix`) responde `403` sem login, e as specs não são versionadas aqui (ver [c6-rest.md](c6-rest.md)) |
+
+**Para fechar o C6:**
+1. rodar `scripts/homologacao_c6.py BP_01_01 BP_02 BH_01 BP_04 BH_02` na janela do sandbox (seg–sex, 7h–23h) e anexar a evidência. O BP_04 depende de a CIP ter processado o registro (ver o [README da homologação](../homologacao/README.md)): só vale o BH_02 de um cancelamento que respondeu 2xx;
+2. ler, com login, a spec do Bolepix e a de notificações, procurando o campo do meio de pagamento, o `e2eid` e a devolução;
+3. perguntar ao C6 se o Bolepix continua depois de 1º/02/2027, já que a oferta é facultativa (§ 4º).
 
 Sem essa medição, o campo `liquidado_via` seria palpite. O primeiro passo é ler
 o contrato de cada banco (ou o que o sandbox devolve) e registrar aqui.
