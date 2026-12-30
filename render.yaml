@@ -79,3 +79,14 @@ services:
 
       - key: JOB_MAX_ITENS
         value: "200"
+
+      # Token do webhook de ENTRADA do Inter. Sem ele `/webhooks/inter` recusa
+      # tudo com 401 (fail-closed), e nenhuma liquidação do Inter chega.
+      # `generateValue` faz o Render sortear o segredo na criação da variável:
+      # o valor nunca passa pelo repositório. Ele aparece no painel do serviço,
+      # e é de lá que se copia para a URL cadastrada no Inter:
+      #   https://<host>/webhooks/inter/<tenant_id>?token=<valor>
+      # C6 e Sicoob ficam de fora daqui: os tokens deles já existem no painel,
+      # e declarar a chave no blueprint não pode trocá-los.
+      - key: WEBHOOK_TOKEN__INTER
+        generateValue: true

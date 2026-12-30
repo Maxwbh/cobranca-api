@@ -143,3 +143,20 @@ def test_o_guarda_reconhece_o_endereco_que_saiu(tmp_path):
                 "https://maxwbh.github.io/cobranca-api/swagger/",
                 "https://github.com/Maxwbh/cobranca-api"):
         assert not DEMO.search(url), f"acusou indevidamente {url}"
+
+
+def test_o_blueprint_gera_o_token_do_webhook_do_inter_sem_versionar_o_valor():
+    """Sem `WEBHOOK_TOKEN__INTER`, `/webhooks/inter` responde 401 a tudo —
+    medido no Render em 30/12/2026, depois do deploy da correção que fazia a
+    rota aceitar a lista do Inter. O blueprint declara a chave com
+    `generateValue`: o Render sorteia o segredo, e nenhum valor fica no repo."""
+    bp = RAIZ / "render.yaml"
+    if not bp.is_file():
+        pytest.skip("sem render.yaml — nada a cobrar")
+    cfg = yaml.safe_load(bp.read_text(encoding="utf-8"))
+    for servico in cfg.get("services") or []:
+        tokens = [v for v in servico.get("envVars") or []
+                  if str(v.get("key", "")).startswith("WEBHOOK_TOKEN__")]
+        inter = [v for v in tokens if v["key"] == "WEBHOOK_TOKEN__INTER"]
+        assert inter and inter[0].get("generateValue") is True, inter
+        assert all("value" not in v for v in tokens), "token de webhook com valor no repo"
