@@ -74,7 +74,7 @@ Cancelamento e devolução são do banco.
 |---|---|---|---|
 | C6 | `POST /v2/bank_slips` (Bolepix) | EMV devolvido pelo banco, QR dinâmico vinculado ao título (`c6.py`, `_bolepix_out`) | **cobv: sim** (medido, abaixo). Falta: o C6 mantém o Bolepix depois de 1º/02? Como informa o meio de liquidação e a devolução? |
 | Inter | `/cobranca/v3/cobrancas` | `pixCopiaECola` na emissão | **cobv: sim**; o meio vem em `origemRecebimento` (medido, abaixo). Falta: rodar os casos BH no sandbox |
-| Sicoob | `/cobranca-bancaria/v3` | `pixCopiaECola`/`qrCode` quando a conta tem chave Pix | idem; e se o boleto v3 passa a exigir cobv |
+| Sicoob | `/cobranca-bancaria/v3` | `pixCopiaECola`/`qrCode` quando a conta tem chave Pix | **não medível no sandbox** (mock de schema); o exemplo da spec aponta para cobv (abaixo). Falta: spec com login ou conta real |
 
 #### C6 — medido em 30/12/2026 ([#81](https://github.com/Maxwbh/cobranca-api/issues/81))
 
@@ -127,6 +127,34 @@ spec publicada da API Cobrança (Boleto com Pix), com os campos extraídos em
 **Para fechar o Inter:**
 1. rodar `scripts/homologacao_inter.py BH_01 BH_02 BH_03 BH_04 BH_05` com a credencial do sandbox e anexar a evidência;
 2. cadastrar no Inter a rota com tenant (`/webhooks/inter/{tenant_id}`) e conferir que o callback do `BH_01` chega como evento.
+
+#### Sicoob — medido em 30/12/2026 ([#83](https://github.com/Maxwbh/cobranca-api/issues/83))
+
+Fonte: a evidência do sandbox de 26/08/2026
+([`evidencia-sandbox-sicoob.json`](../homologacao/evidencia-sandbox-sicoob.json)).
+O sandbox do Sicoob é **mock de schema**: devolve o exemplo da spec, sem relação
+com o que foi enviado. O que ele mostra é o **contrato**, não o comportamento.
+O portal (`developers.sicoob.com.br/portal/`) responde `403` com a página de
+"Acesso Bloqueado" do WAF.
+
+| Pergunta | Resposta | Prova |
+|---|---|---|
+| O QR do boleto híbrido é uma **cobv**? | **provável, pelo contrato** | o `qrCode` que o mock devolve na consulta (B_02) e na segunda via (B_03) aponta para `pix.sicoob.com.br/qr/payload/v2/cobv/…` — é o exemplo da spec, o mesmo nos dois casos. Nenhum boleto real foi emitido |
+| O Sicoob diz o txid da cobv? | não medido | a consulta do boleto não traz `txid`; só o EMV |
+| Por qual meio a cobrança foi paga? | não medido | a consulta do mock não tem campo de meio de pagamento, e o boleto **não tem webhook** — a conciliação é por polling (`GET /cobranca/{id}`). O Pix da cobv pode chegar pelo webhook Pix por chave (`pix.recebido`), mas isso não foi verificado |
+| Cancelamento do Pix e devolução do duplicado | não medido | idem |
+
+**Achado que a medição trouxe, fora da cobrança híbrida:**
+- **a consulta do boleto perde o QR.** O Sicoob devolve o EMV em `qrCode`; a
+  emissão lê `pixCopiaECola` ou `qrCode`, mas a consulta lê só `pixCopiaECola`.
+  No B_02, `pix_copia_cola` sai `null` com o `qrCode` presente no `raw` — e o
+  polling de liquidação é justamente a consulta.
+
+**Para fechar o Sicoob:**
+1. ler a spec da Cobrança Bancária v3 com login no portal, fora do WAF,
+   procurando o meio de liquidação e o vínculo boleto–cobv;
+2. emitir um boleto híbrido com uma conta real (credencial `producao`) e
+   conferir se o Pix pago chega pelo webhook Pix por chave, com o txid da cobv.
 
 Sem essa medição, o campo `liquidado_via` seria palpite. O primeiro passo é ler
 o contrato de cada banco (ou o que o sandbox devolve) e registrar aqui.
